@@ -3186,9 +3186,16 @@ function editReserva(id){
    quita espacios extremos, convierte separadores (· – — -) a guión,
    colapsa espacios múltiples, y pasa a minúsculas */
 function _normObra(s){return(s||'').trim().toLowerCase().replace(/[·–—\-]+/g,'-').replace(/\s+/g,' ')}
+/* Extraer solo el número de obra: "2 - 5765" → "5765", "5765 · Nombre" → "5765" */
+function _obraNum(s){const m=(s||'').match(/\b(\d{4,6})\b/);return m?m[1]:''}
 function getReservaObra(obraNombre){
   const norm=_normObra(obraNombre);
-  const rs=DB.getAll('reservas').filter(r=>_normObra(r.obra)===norm);
+  let rs=DB.getAll('reservas').filter(r=>_normObra(r.obra)===norm);
+  /* Si no matchea exacto, intentar por número de obra (ej: "2 - 5765" vs "5765") */
+  if(!rs.length){
+    const num=_obraNum(obraNombre);
+    if(num) rs=DB.getAll('reservas').filter(r=>_obraNum(r.obra)===num);
+  }
   if(!rs.length)return null;
   if(rs.length===1)return rs[0];
   const map={};
@@ -4808,7 +4815,8 @@ function validarReservaSolicitud(s){
   if(!reserva)return '🚫 No hay reserva cargada para la obra "'+s.obra+'". No se puede entregar sin reserva.';
   const itemsAEntregar=(s.items||[]).filter(it=>(it.cantEntregada??it.cantidad)>0);
   if(!itemsAEntregar.length)return null;
-  const despPrevios=DB.getAll('despachos').filter(d=>_normObra(d.obra)===_normObra(s.obra));
+  const numObra=_obraNum(s.obra);
+  const despPrevios=DB.getAll('despachos').filter(d=>_normObra(d.obra)===_normObra(s.obra)||(numObra&&_obraNum(d.obra)===numObra));
   const errores=[];
   itemsAEntregar.forEach(it=>{
     const cant=it.cantEntregada??it.cantidad;
