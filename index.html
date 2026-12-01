@@ -3831,16 +3831,7 @@ SCREENS.devoluciones=()=>{
       </div>
       ${r.obs?`<div style="padding:0 16px 10px;font-size:11px;color:var(--gray)">💬 ${r.obs}</div>`:''}
       <div style="padding:4px 14px 8px">
-        <button onclick="event.stopPropagation();toggleDevDocRes(${r.id})" style="background:#eef6ff;color:#1a5276;border:1px solid #bee0f7;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;cursor:pointer">📄 Cargar Doc / Reserva por matrícula</button>
-        <div id="dev-docres-panel-${r.id}" style="display:none;margin-top:8px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:8px 10px">
-          ${items.map((it,idx)=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap">
-            <code style="font-size:11px;font-weight:700;min-width:60px;color:var(--edenor)">${it.matricula}</code>
-            <span style="font-size:10px;color:var(--gray);flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(it.descripcion||'').substring(0,25)}</span>
-            <input value="${it.nroDocumento||''}" placeholder="N° Doc" id="dev-itdoc-${r.id}-${idx}" style="width:110px;padding:3px 5px;border:1px solid var(--line);border-radius:4px;font-size:11px">
-            <input value="${it.nroReserva||''}" placeholder="N° Reserva" id="dev-itres-${r.id}-${idx}" style="width:110px;padding:3px 5px;border:1px solid var(--line);border-radius:4px;font-size:11px">
-          </div>`).join('')}
-          <button onclick="saveDevItemDocRes(${r.id},${items.length})" style="margin-top:4px;background:var(--edenor);color:#fff;border:none;border-radius:5px;padding:5px 14px;font-size:11px;font-weight:600;cursor:pointer">💾 Guardar</button>
-        </div>
+        <button onclick="event.stopPropagation();openDevDocRes(${r.id})" style="background:#eef6ff;color:#1a5276;border:1px solid #bee0f7;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;cursor:pointer">📄 Cargar Doc / Reserva por matrícula</button>
       </div>
       ${valInfo}${rejInfo}
       ${valBtns}
@@ -3951,46 +3942,91 @@ function openDespDocRes(id){
   const items=r.items||[];
   if(!items.length){toast('Sin materiales','err');return;}
   let html='<div style="padding:16px;max-height:70vh;overflow:auto">';
-  html+='<h3 style="margin:0 0 12px">📄 Doc / Reserva por matrícula</h3>';
-  html+='<div style="font-size:11px;color:var(--steel);margin-bottom:10px">Remito: '+r.remito+'</div>';
+  html+='<h3 style="margin:0 0 12px">📄 Asignar Doc / Reserva</h3>';
+  html+='<div style="font-size:11px;color:var(--steel);margin-bottom:10px">Remito: '+r.remito+' — Seleccioná las matrículas y completá Doc / Reserva</div>';
+  html+='<div style="display:flex;gap:4px;margin-bottom:10px"><button onclick="document.querySelectorAll(`.ddr-chk-${id}`).forEach(c=>c.checked=true)" style="font-size:11px;padding:3px 8px;border:1px solid #d5d8dc;border-radius:4px;background:#fff;cursor:pointer">☑ Todas</button><button onclick="document.querySelectorAll(`.ddr-chk-${id}`).forEach(c=>c.checked=false)" style="font-size:11px;padding:3px 8px;border:1px solid #d5d8dc;border-radius:4px;background:#fff;cursor:pointer">☐ Ninguna</button></div>';
   items.forEach((it,idx)=>{
-    html+=`<div style="background:#f7f9fb;border-radius:6px;padding:8px 10px;margin-bottom:6px">
-      <div style="font-weight:700;font-size:12px;margin-bottom:4px"><code>${it.matricula}</code> — ${it.descripcion} (x${it.cantidad})</div>
-      <div style="display:flex;gap:6px">
-        <input id="desp-itdoc-${id}-${idx}" value="${it.nroDocumento||''}" placeholder="N° Documento" style="flex:1;padding:4px 6px;border:1px solid #d5d8dc;border-radius:4px;font-size:12px">
-        <input id="desp-itres-${id}-${idx}" value="${it.nroReserva||''}" placeholder="N° Reserva" style="flex:1;padding:4px 6px;border:1px solid #d5d8dc;border-radius:4px;font-size:12px">
-      </div>
-    </div>`;
+    const hasDoc=it.nroDocumento||it.nroReserva;
+    html+=`<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:${hasDoc?'#eafaf1':'#f7f9fb'};border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:12px;border:1px solid ${hasDoc?'#27ae60':'transparent'}">
+      <input type="checkbox" class="ddr-chk-${id}" data-idx="${idx}" style="width:18px;height:18px;accent-color:var(--edenor)">
+      <code style="font-weight:700;min-width:80px">${it.matricula}</code>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.descripcion}</span>
+      <span style="min-width:30px;text-align:right;font-weight:700">x${it.cantidad}</span>
+      ${hasDoc?`<span style="font-size:10px;color:#27ae60;white-space:nowrap">📄${it.nroDocumento||''} ${it.nroReserva?'🔖'+it.nroReserva:''}</span>`:''}
+    </label>`;
   });
-  html+=`<button onclick="saveDespItemDocRes(${id},${items.length})" style="width:100%;margin-top:8px;padding:10px;background:var(--edenor);color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer">💾 Guardar</button>`;
+  html+=`<div style="margin-top:12px;padding:12px;background:#eaf2f8;border-radius:8px">
+    <div style="font-weight:700;font-size:12px;margin-bottom:8px">Valores a asignar a las seleccionadas:</div>
+    <div style="display:flex;gap:8px">
+      <input id="ddr-doc-${id}" placeholder="N° Documento" style="flex:1;padding:8px;border:1px solid #d5d8dc;border-radius:6px;font-size:13px">
+      <input id="ddr-res-${id}" placeholder="N° Reserva" style="flex:1;padding:8px;border:1px solid #d5d8dc;border-radius:6px;font-size:13px">
+    </div>
+  </div>`;
+  html+=`<button onclick="saveDespItemDocRes(${id})" style="width:100%;margin-top:10px;padding:10px;background:var(--edenor);color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px">💾 Asignar a seleccionadas</button>`;
   html+='</div>';
   openModal(html);
 }
-function saveDespItemDocRes(id,count){
+function saveDespItemDocRes(id){
   const r=DB.get('despachos',id);if(!r)return;
+  const doc=(document.getElementById('ddr-doc-'+id)||{}).value||'';
+  const res=(document.getElementById('ddr-res-'+id)||{}).value||'';
+  if(!doc&&!res){toast('Ingresá al menos Doc o Reserva','err');return;}
+  const checks=document.querySelectorAll('.ddr-chk-'+id+':checked');
+  if(!checks.length){toast('Seleccioná al menos una matrícula','err');return;}
+  const sel=new Set();checks.forEach(c=>sel.add(Number(c.dataset.idx)));
   const items=(r.items||[]).map((it,idx)=>{
-    const docEl=document.getElementById('desp-itdoc-'+id+'-'+idx);
-    const resEl=document.getElementById('desp-itres-'+id+'-'+idx);
-    return Object.assign({},it,{nroDocumento:docEl?docEl.value:'',nroReserva:resEl?resEl.value:''});
+    if(sel.has(idx))return Object.assign({},it,{nroDocumento:doc,nroReserva:res});
+    return it;
   });
   DB.update('despachos',id,{items:items});
   closeModal();
-  toast('Doc / Reserva guardado por matrícula','ok');
+  toast('Doc / Reserva asignado a '+sel.size+' matrícula(s)','ok');
   go('despachos');
 }
-function toggleDevDocRes(id){
-  const p=document.getElementById('dev-docres-panel-'+id);
-  if(p)p.style.display=p.style.display==='none'?'block':'none';
-}
-function saveDevItemDocRes(id,count){
+function openDevDocRes(id){
   const r=DB.get('devoluciones',id);if(!r)return;
+  const items=r.items||[];
+  if(!items.length){toast('Sin materiales','err');return;}
+  let html='<div style="padding:16px;max-height:70vh;overflow:auto">';
+  html+='<h3 style="margin:0 0 12px">📄 Asignar Doc / Reserva</h3>';
+  html+='<div style="font-size:11px;color:var(--steel);margin-bottom:10px">Devolución #'+r.id+' — Seleccioná las matrículas y completá Doc / Reserva</div>';
+  html+='<div style="display:flex;gap:4px;margin-bottom:10px"><button onclick="document.querySelectorAll(`.dvdr-chk-${id}`).forEach(c=>c.checked=true)" style="font-size:11px;padding:3px 8px;border:1px solid #d5d8dc;border-radius:4px;background:#fff;cursor:pointer">☑ Todas</button><button onclick="document.querySelectorAll(`.dvdr-chk-${id}`).forEach(c=>c.checked=false)" style="font-size:11px;padding:3px 8px;border:1px solid #d5d8dc;border-radius:4px;background:#fff;cursor:pointer">☐ Ninguna</button></div>';
+  items.forEach((it,idx)=>{
+    const hasDoc=it.nroDocumento||it.nroReserva;
+    html+=`<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:${hasDoc?'#eafaf1':'#f7f9fb'};border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:12px;border:1px solid ${hasDoc?'#27ae60':'transparent'}">
+      <input type="checkbox" class="dvdr-chk-${id}" data-idx="${idx}" style="width:18px;height:18px;accent-color:var(--edenor)">
+      <code style="font-weight:700;min-width:80px">${it.matricula}</code>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.descripcion}</span>
+      <span style="min-width:30px;text-align:right;font-weight:700">x${it.cantidad}</span>
+      ${hasDoc?`<span style="font-size:10px;color:#27ae60;white-space:nowrap">📄${it.nroDocumento||''} ${it.nroReserva?'🔖'+it.nroReserva:''}</span>`:''}
+    </label>`;
+  });
+  html+=`<div style="margin-top:12px;padding:12px;background:#eaf2f8;border-radius:8px">
+    <div style="font-weight:700;font-size:12px;margin-bottom:8px">Valores a asignar a las seleccionadas:</div>
+    <div style="display:flex;gap:8px">
+      <input id="dvdr-doc-${id}" placeholder="N° Documento" style="flex:1;padding:8px;border:1px solid #d5d8dc;border-radius:6px;font-size:13px">
+      <input id="dvdr-res-${id}" placeholder="N° Reserva" style="flex:1;padding:8px;border:1px solid #d5d8dc;border-radius:6px;font-size:13px">
+    </div>
+  </div>`;
+  html+=`<button onclick="saveDevItemDocRes(${id})" style="width:100%;margin-top:10px;padding:10px;background:var(--edenor);color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px">💾 Asignar a seleccionadas</button>`;
+  html+='</div>';
+  openModal(html);
+}
+function saveDevItemDocRes(id){
+  const r=DB.get('devoluciones',id);if(!r)return;
+  const doc=(document.getElementById('dvdr-doc-'+id)||{}).value||'';
+  const res=(document.getElementById('dvdr-res-'+id)||{}).value||'';
+  if(!doc&&!res){toast('Ingresá al menos Doc o Reserva','err');return;}
+  const checks=document.querySelectorAll('.dvdr-chk-'+id+':checked');
+  if(!checks.length){toast('Seleccioná al menos una matrícula','err');return;}
+  const sel=new Set();checks.forEach(c=>sel.add(Number(c.dataset.idx)));
   const items=(r.items||[]).map((it,idx)=>{
-    const docEl=document.getElementById('dev-itdoc-'+id+'-'+idx);
-    const resEl=document.getElementById('dev-itres-'+id+'-'+idx);
-    return Object.assign({},it,{nroDocumento:docEl?docEl.value:'',nroReserva:resEl?resEl.value:''});
+    if(sel.has(idx))return Object.assign({},it,{nroDocumento:doc,nroReserva:res});
+    return it;
   });
   DB.update('devoluciones',id,{items:items});
-  toast('Doc / Reserva guardado por matrícula','ok');
+  closeModal();
+  toast('Doc / Reserva asignado a '+sel.size+' matrícula(s)','ok');
   go('devoluciones');
 }
 function saveDevolucion(){withLock(()=>_saveDevolucion())}
