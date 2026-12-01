@@ -3433,9 +3433,8 @@ SCREENS.despachos=()=>{
         <td rowspan="${rs}">${fmtDate(r.fecha)}</td><td rowspan="${rs}">${r.obra}</td><td rowspan="${rs}">${r.area}</td><td rowspan="${rs}">${pillRegion(r.region)}</td>
         <td rowspan="${rs}">${r.cuadrilla}</td><td rowspan="${rs}">${r.usuarioEdenor||'—'}</td><td rowspan="${rs}">${r.supervisor}</td>`:''}
         <td><code>${it.matricula}</code></td><td>${(it.descripcion||'').substring(0,30)}</td><td style="text-align:right"><b>${fmtNum(it.cantidad)}</b></td>
-        ${isFirst?`<td rowspan="${rs}" style="padding:2px"><input value="${r.nroDocumento||''}" placeholder="—" id="desp-doc-${r.id}" style="width:90px;padding:2px 4px;border:1px solid var(--line);border-radius:3px;font-size:11px" onchange="saveDespDocRes(${r.id})"></td>
-        <td rowspan="${rs}" style="padding:2px"><input value="${r.nroReserva||''}" placeholder="—" id="desp-res-${r.id}" style="width:90px;padding:2px 4px;border:1px solid var(--line);border-radius:3px;font-size:11px" onchange="saveDespDocRes(${r.id})"></td>`:''}
-        ${isFirst?`<td class="act-btns" rowspan="${rs}"><button onclick="viewRemito(${r.id})" title="Ver remito">🧾</button>${editable?`<button onclick="editDespacho(${r.id})" title="Editar">✏️</button><button onclick="delDespacho(${r.id})" title="Eliminar" style="color:#c53727">🗑️</button>`:''}</td>`:''}
+        <td style="font-size:10px;color:var(--steel);white-space:nowrap">${it.nroDocumento?'📄 '+it.nroDocumento:''}${it.nroDocumento&&it.nroReserva?' · ':''}${it.nroReserva?'🔖 '+it.nroReserva:''}</td>
+        ${isFirst?`<td class="act-btns" rowspan="${rs}"><button onclick="viewRemito(${r.id})" title="Ver remito">🧾</button><button onclick="openDespDocRes(${r.id})" title="Doc/Reserva" style="color:#1a5276">📄</button>${editable?`<button onclick="editDespacho(${r.id})" title="Editar">✏️</button><button onclick="delDespacho(${r.id})" title="Eliminar" style="color:#c53727">🗑️</button>`:''}</td>`:''}
       </tr>`;
     });
   });
@@ -3443,8 +3442,8 @@ SCREENS.despachos=()=>{
     <div class="shead"><div class="sicon">🚚</div><div><h1>Despachos a Obra</h1><p>Al confirmar se descuenta stock y se genera el remito</p></div></div>
     <div class="toolbar"><button class="btn primary" onclick="addDespacho()">＋ Nuevo despacho</button></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>Remito</th><th>Fecha</th><th>Obra</th><th>Área</th><th>Región</th><th>Cuadrilla</th><th>Usr. Edenor</th><th>Supervisor</th><th>Matrícula</th><th>Descripción</th><th>Cant.</th><th>N° Doc.</th><th>N° Reserva</th><th>Acc.</th></tr></thead>
-      <tbody>${tbody||'<tr><td colspan="14" class="empty">Sin registros</td></tr>'}</tbody>
+      <thead><tr><th>Remito</th><th>Fecha</th><th>Obra</th><th>Área</th><th>Región</th><th>Cuadrilla</th><th>Usr. Edenor</th><th>Supervisor</th><th>Matrícula</th><th>Descripción</th><th>Cant.</th><th>Doc / Reserva</th><th>Acc.</th></tr></thead>
+      <tbody>${tbody||'<tr><td colspan="13" class="empty">Sin registros</td></tr>'}</tbody>
     </table></div>
   </div>`;
 };
@@ -3765,14 +3764,17 @@ function viewRemito(id,back){
 }
 
 // ─── DEVOLUCIONES ────────────────────────
-let devFilter='todas';
+let devFilter='todas';let devAreaFilter='todas';
 SCREENS.devoluciones=()=>{
   const rows=DB.getAll('devoluciones').sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||b.id-a.id);
   const editable=canEditOps();
   const pendCount=rows.filter(r=>r.estadoVal==='Pend. validación').length;
   const valCount=rows.filter(r=>r.estadoVal==='Validada').length;
   const rejCount=rows.filter(r=>r.estadoVal==='Rechazada').length;
-  const filtered=devFilter==='todas'?rows:devFilter==='pendientes'?rows.filter(r=>r.estadoVal==='Pend. validación'):devFilter==='validadas'?rows.filter(r=>r.estadoVal==='Validada'):devFilter==='rechazadas'?rows.filter(r=>r.estadoVal==='Rechazada'):rows;
+  /* Filtro por estado */
+  let filtered=devFilter==='todas'?rows:devFilter==='pendientes'?rows.filter(r=>r.estadoVal==='Pend. validación'):devFilter==='validadas'?rows.filter(r=>r.estadoVal==='Validada'):devFilter==='rechazadas'?rows.filter(r=>r.estadoVal==='Rechazada'):rows;
+  /* Filtro por área */
+  if(devAreaFilter!=='todas') filtered=filtered.filter(r=>(r.area||'')=== devAreaFilter);
   const cards=filtered.map(r=>{
     const items=r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,estado:r.estado}];
     const totalItems=items.length;
@@ -3785,11 +3787,12 @@ SCREENS.devoluciones=()=>{
     const valBtns=canVal?`<div style="display:flex;gap:6px;padding:8px 14px;border-top:1px solid var(--line);background:#fafbfc"><button onclick="event.stopPropagation();validarDevolucion(${r.id})" style="background:#00843d;color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer">✔ Validar</button><button onclick="event.stopPropagation();rechazarDevolucion(${r.id})" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer">✕ Rechazar</button></div>`:'';
     const valInfo=ev==='Validada'?`<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 10px;margin:4px 14px 10px;font-size:11px">✅ <b>Validó: ${r.validadoPor||''}</b> · ${r.validadoFecha?fmtDate(r.validadoFecha):''}<br>📄 Documento: <b>${r.nroDocumento||'—'}</b> · Reserva: <b>${r.nroReserva||'—'}</b></div>`:'';
     const rejInfo=ev==='Rechazada'?`<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:8px 10px;margin:4px 14px 10px;font-size:11px">❌ <b>Rechazó: ${r.rechazadoPor||''}</b> · ${r.rechazadoFecha?fmtDate(r.rechazadoFecha):''}<br>Motivo: <b>${r.motivoRechazo||'—'}</b></div>`:'';
-    const itemRows=items.map(it=>`<tr>
+    const itemRows=items.map((it,idx)=>`<tr>
       <td style="font-family:Consolas,monospace;font-weight:600;color:var(--edenor);white-space:nowrap">${it.matricula}</td>
       <td style="white-space:normal">${it.descripcion||'—'}</td>
       <td style="text-align:right;font-weight:700">${fmtNum(it.cantidad)}</td>
       <td>${it.estado==='Bueno – reingresa'?'<span style="background:#e8f5e9;color:#2e7d32;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600">Reingresa</span>':'<span style="background:#fef2f2;color:#c53727;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600">Dañado</span>'}</td>
+      <td style="font-size:10px;color:var(--steel);white-space:nowrap">${it.nroDocumento?'📄 '+it.nroDocumento:''}${it.nroDocumento&&it.nroReserva?' · ':''}${it.nroReserva?'🔖 '+it.nroReserva:''}</td>
     </tr>`).join('');
     return `<div style="background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.04)">
       <div style="display:flex"><div style="width:5px;background:${borderColor}"></div><div style="flex:1">
@@ -3821,15 +3824,23 @@ SCREENS.devoluciones=()=>{
             <th style="text-align:left;padding:6px 8px;font-size:10px;color:var(--gray);font-weight:600;text-transform:uppercase">Descripción</th>
             <th style="text-align:right;padding:6px 8px;font-size:10px;color:var(--gray);font-weight:600;text-transform:uppercase">Cant.</th>
             <th style="text-align:left;padding:6px 8px;font-size:10px;color:var(--gray);font-weight:600;text-transform:uppercase">Estado</th>
+            <th style="text-align:left;padding:6px 8px;font-size:10px;color:var(--gray);font-weight:600;text-transform:uppercase">Doc / Reserva</th>
           </tr></thead>
           <tbody>${itemRows}</tbody>
         </table>
       </div>
       ${r.obs?`<div style="padding:0 16px 10px;font-size:11px;color:var(--gray)">💬 ${r.obs}</div>`:''}
-      <div style="padding:4px 14px 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px" id="dev-docres-${r.id}">
-        <span style="color:var(--steel)">📄</span>
-        <label style="color:var(--gray);font-size:10px">Doc:</label><input value="${r.nroDocumento||''}" placeholder="—" id="dev-doc-${r.id}" style="width:120px;padding:3px 6px;border:1px solid var(--line);border-radius:4px;font-size:11px" onchange="saveDevDocRes(${r.id})">
-        <label style="color:var(--gray);font-size:10px">Reserva:</label><input value="${r.nroReserva||''}" placeholder="—" id="dev-res-${r.id}" style="width:120px;padding:3px 6px;border:1px solid var(--line);border-radius:4px;font-size:11px" onchange="saveDevDocRes(${r.id})">
+      <div style="padding:4px 14px 8px">
+        <button onclick="event.stopPropagation();toggleDevDocRes(${r.id})" style="background:#eef6ff;color:#1a5276;border:1px solid #bee0f7;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;cursor:pointer">📄 Cargar Doc / Reserva por matrícula</button>
+        <div id="dev-docres-panel-${r.id}" style="display:none;margin-top:8px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:8px 10px">
+          ${items.map((it,idx)=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap">
+            <code style="font-size:11px;font-weight:700;min-width:60px;color:var(--edenor)">${it.matricula}</code>
+            <span style="font-size:10px;color:var(--gray);flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(it.descripcion||'').substring(0,25)}</span>
+            <input value="${it.nroDocumento||''}" placeholder="N° Doc" id="dev-itdoc-${r.id}-${idx}" style="width:110px;padding:3px 5px;border:1px solid var(--line);border-radius:4px;font-size:11px">
+            <input value="${it.nroReserva||''}" placeholder="N° Reserva" id="dev-itres-${r.id}-${idx}" style="width:110px;padding:3px 5px;border:1px solid var(--line);border-radius:4px;font-size:11px">
+          </div>`).join('')}
+          <button onclick="saveDevItemDocRes(${r.id},${items.length})" style="margin-top:4px;background:var(--edenor);color:#fff;border:none;border-radius:5px;padding:5px 14px;font-size:11px;font-weight:600;cursor:pointer">💾 Guardar</button>
+        </div>
       </div>
       ${valInfo}${rejInfo}
       ${valBtns}
@@ -3841,11 +3852,18 @@ SCREENS.devoluciones=()=>{
   return `<div class="screen on" style="display:block">
     <div class="shead"><div class="sicon">↩️</div><div><h1>Devoluciones</h1><p>Material que retorna al depósito</p></div></div>
     <div class="toolbar"><button class="btn primary" onclick="addDevolucion()">＋ Registrar devolución</button></div>
-    <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">
+    <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
       <button ${tabStyle('todas',devFilter==='todas')}>Todas</button>
       <button ${tabStyle('pendientes',devFilter==='pendientes')}>🟡 Pendientes${badge(pendCount,'#fef3c7','#92400e')}</button>
       <button ${tabStyle('validadas',devFilter==='validadas')}>✅ Validadas${badge(valCount,'#d1fae5','#065f46')}</button>
       <button ${tabStyle('rechazadas',devFilter==='rechazadas')}>❌ Rechazadas${badge(rejCount,'#fee2e2','#991b1b')}</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:11px;color:var(--gray);font-weight:600">Área:</span>
+      <button onclick="devAreaFilter='todas';go('devoluciones')" style="padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;border:1px solid ${devAreaFilter==='todas'?'var(--edenor)':'var(--line)'};background:${devAreaFilter==='todas'?'var(--edenor)':'#fff'};color:${devAreaFilter==='todas'?'#fff':'var(--gray)'};cursor:pointer">Todas</button>
+      <button onclick="devAreaFilter='Mantenimiento';go('devoluciones')" style="padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;border:1px solid ${devAreaFilter==='Mantenimiento'?'var(--edenor)':'var(--line)'};background:${devAreaFilter==='Mantenimiento'?'var(--edenor)':'#fff'};color:${devAreaFilter==='Mantenimiento'?'#fff':'var(--gray)'};cursor:pointer">Mantenimiento</button>
+      <button onclick="devAreaFilter='Dime Mide';go('devoluciones')" style="padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;border:1px solid ${devAreaFilter==='Dime Mide'?'var(--edenor)':'var(--line)'};background:${devAreaFilter==='Dime Mide'?'var(--edenor)':'#fff'};color:${devAreaFilter==='Dime Mide'?'#fff':'var(--gray)'};cursor:pointer">Dime Mide</button>
+      <button onclick="devAreaFilter='Obra y Distribución';go('devoluciones')" style="padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;border:1px solid ${devAreaFilter==='Obra y Distribución'?'var(--edenor)':'var(--line)'};background:${devAreaFilter==='Obra y Distribución'?'var(--edenor)':'#fff'};color:${devAreaFilter==='Obra y Distribución'?'#fff':'var(--gray)'};cursor:pointer">Obra y Distrib.</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:12px">${cards||'<div class="empty" style="padding:40px;background:#fff;border-radius:10px;border:1px solid var(--line);text-align:center">Sin registros de devoluciones</div>'}</div>
   </div>`;
@@ -3928,17 +3946,52 @@ function renderDevItemsList(){
     <button onclick="devItems.splice(${i},1);renderDevItemsList()" style="background:#fde7e5;color:#c53727;border:none;border-radius:4px;width:24px;height:24px;cursor:pointer;font-size:11px">✕</button>
   </div>`).join('');
 }
-function saveDespDocRes(id){
-  const doc=(document.getElementById('desp-doc-'+id)||{}).value||'';
-  const res=(document.getElementById('desp-res-'+id)||{}).value||'';
-  DB.update('despachos',id,{nroDocumento:doc,nroReserva:res});
-  toast('Documento / Reserva actualizado','ok');
+function openDespDocRes(id){
+  const r=DB.get('despachos',id);if(!r)return;
+  const items=r.items||[];
+  if(!items.length){toast('Sin materiales','err');return;}
+  let html='<div style="padding:16px;max-height:70vh;overflow:auto">';
+  html+='<h3 style="margin:0 0 12px">📄 Doc / Reserva por matrícula</h3>';
+  html+='<div style="font-size:11px;color:var(--steel);margin-bottom:10px">Remito: '+r.remito+'</div>';
+  items.forEach((it,idx)=>{
+    html+=`<div style="background:#f7f9fb;border-radius:6px;padding:8px 10px;margin-bottom:6px">
+      <div style="font-weight:700;font-size:12px;margin-bottom:4px"><code>${it.matricula}</code> — ${it.descripcion} (x${it.cantidad})</div>
+      <div style="display:flex;gap:6px">
+        <input id="desp-itdoc-${id}-${idx}" value="${it.nroDocumento||''}" placeholder="N° Documento" style="flex:1;padding:4px 6px;border:1px solid #d5d8dc;border-radius:4px;font-size:12px">
+        <input id="desp-itres-${id}-${idx}" value="${it.nroReserva||''}" placeholder="N° Reserva" style="flex:1;padding:4px 6px;border:1px solid #d5d8dc;border-radius:4px;font-size:12px">
+      </div>
+    </div>`;
+  });
+  html+=`<button onclick="saveDespItemDocRes(${id},${items.length})" style="width:100%;margin-top:8px;padding:10px;background:var(--edenor);color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer">💾 Guardar</button>`;
+  html+='</div>';
+  openModal(html);
 }
-function saveDevDocRes(id){
-  const doc=(document.getElementById('dev-doc-'+id)||{}).value||'';
-  const res=(document.getElementById('dev-res-'+id)||{}).value||'';
-  DB.update('devoluciones',id,{nroDocumento:doc,nroReserva:res});
-  toast('Documento / Reserva actualizado','ok');
+function saveDespItemDocRes(id,count){
+  const r=DB.get('despachos',id);if(!r)return;
+  const items=(r.items||[]).map((it,idx)=>{
+    const docEl=document.getElementById('desp-itdoc-'+id+'-'+idx);
+    const resEl=document.getElementById('desp-itres-'+id+'-'+idx);
+    return Object.assign({},it,{nroDocumento:docEl?docEl.value:'',nroReserva:resEl?resEl.value:''});
+  });
+  DB.update('despachos',id,{items:items});
+  closeModal();
+  toast('Doc / Reserva guardado por matrícula','ok');
+  go('despachos');
+}
+function toggleDevDocRes(id){
+  const p=document.getElementById('dev-docres-panel-'+id);
+  if(p)p.style.display=p.style.display==='none'?'block':'none';
+}
+function saveDevItemDocRes(id,count){
+  const r=DB.get('devoluciones',id);if(!r)return;
+  const items=(r.items||[]).map((it,idx)=>{
+    const docEl=document.getElementById('dev-itdoc-'+id+'-'+idx);
+    const resEl=document.getElementById('dev-itres-'+id+'-'+idx);
+    return Object.assign({},it,{nroDocumento:docEl?docEl.value:'',nroReserva:resEl?resEl.value:''});
+  });
+  DB.update('devoluciones',id,{items:items});
+  toast('Doc / Reserva guardado por matrícula','ok');
+  go('devoluciones');
 }
 function saveDevolucion(){withLock(()=>_saveDevolucion())}
 function _saveDevolucion(){
@@ -6482,8 +6535,8 @@ const QL_SRC={
       const base=(r,extra)=>{const o=qlObra(extra.obra);const m=qlMat(extra.matricula);return Object.assign({fecha:r.fecha,mes:(r.fecha||'').slice(0,7),unidad:qlUM(extra.matricula),sector:m.sector||r.sector||'',area:o.area||'',region:o.region||'',inspector:o.inspector||'',cuadrilla:'',supervisor:'',obra:'',contraparte:'',ref:'',solicitud:'',autorizado:'',estado:'',estadoVal:'',nBobina:'',nEdenor:'',nroDocumento:'',nroReserva:'',nroPedido:'',entra:0,sale:0,neto:0},extra)};
       DB.getAll('ingresos').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sector:r.sector}]).forEach(it=>R.push(base(r,{tipo:'Ingreso',matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantidad,entra:it.cantidad,neto:it.cantidad,contraparte:r.proveedor||'',ref:r.remitoOrigen||'',sector:it.sector||''}))));
       const _solCache={};const _getSol=c=>{if(!c)return{};if(!_solCache[c]){const all=DB.getAll('solicitudes');_solCache[c]=all.find(s=>s.codigo===c)||{}}return _solCache[c]};
-      DB.getAll('despachos').forEach(d=>{const sol=_getSol(d.solicitud);(d.items||[]).forEach(it=>{const _si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));const _doc=d.nroDocumento||(_si&&_si.nroDocumento)||sol.nroDocumento||'';const _res=d.nroReserva||(_si&&_si.nroReserva)||sol.nroReserva||'';R.push(Object.assign(base(d,{tipo:'Despacho',matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantidad,sale:it.cantidad,neto:-it.cantidad,obra:d.obra,contraparte:d.obra,ref:d.remito||'',solicitud:d.solicitud||'',cuadrilla:d.cuadrilla||'',supervisor:d.supervisor||'',nBobina:it.nBobina||'',nEdenor:it.nEdenor||'',nroDocumento:_doc,nroReserva:_res}),{area:d.area||qlObra(d.obra).area||'',region:d.region||qlObra(d.obra).region||''}))})});
-      DB.getAll('devoluciones').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,estado:r.estado}]).forEach(it=>{const ok=it.estado==='Bueno – reingresa';R.push(base(r,{tipo:'Devolución',matricula:it.matricula,descripcion:it.descripcion,cantidad:-it.cantidad,entra:ok?it.cantidad:0,neto:ok?it.cantidad:0,obra:r.obra,contraparte:r.obra,estado:it.estado,estadoVal:r.estadoVal||'(directa)',nroDocumento:r.nroDocumento||'',nroReserva:r.nroReserva||''}))}));
+      DB.getAll('despachos').forEach(d=>{const sol=_getSol(d.solicitud);(d.items||[]).forEach(it=>{const _si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));const _doc=it.nroDocumento||d.nroDocumento||(_si&&_si.nroDocumento)||sol.nroDocumento||'';const _res=it.nroReserva||d.nroReserva||(_si&&_si.nroReserva)||sol.nroReserva||'';R.push(Object.assign(base(d,{tipo:'Despacho',matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantidad,sale:it.cantidad,neto:-it.cantidad,obra:d.obra,contraparte:d.obra,ref:d.remito||'',solicitud:d.solicitud||'',cuadrilla:d.cuadrilla||'',supervisor:d.supervisor||'',nBobina:it.nBobina||'',nEdenor:it.nEdenor||'',nroDocumento:_doc,nroReserva:_res}),{area:d.area||qlObra(d.obra).area||'',region:d.region||qlObra(d.obra).region||''}))})});
+      DB.getAll('devoluciones').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,estado:r.estado}]).forEach(it=>{const ok=it.estado==='Bueno – reingresa';R.push(base(r,{tipo:'Devolución',matricula:it.matricula,descripcion:it.descripcion,cantidad:-it.cantidad,entra:ok?it.cantidad:0,neto:ok?it.cantidad:0,obra:r.obra,contraparte:r.obra,estado:it.estado,estadoVal:r.estadoVal||'(directa)',nroDocumento:it.nroDocumento||r.nroDocumento||'',nroReserva:it.nroReserva||r.nroReserva||''}))}));
       DB.getAll('traspasos').forEach(r=>R.push(base(r,{tipo:'Traspaso obra',matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,obra:r.obraOrigen,contraparte:r.obraDestino,autorizado:r.autorizadoPor||''})));
       DB.getAll('traspcontra').forEach(r=>R.push(base(r,{tipo:'Traspaso contratista',matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sale:r.cantidad,neto:-r.cantidad,contraparte:r.contratista,autorizado:r.autorizadoPor||'',nroPedido:r.nroPedido||'',ref:r.remito||''})));
       return R;
