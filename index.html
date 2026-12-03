@@ -3722,6 +3722,8 @@ function saveEditDespacho(id){
     items:validItems
   });
   if(!result){toast('Error al guardar — intentá de nuevo','err');return}
+  /* Re-sync a Sheets si el despacho viene de una solicitud */
+  if(r.solicitud){syncEstadoSheet(r.solicitud,'Entregado',validItems)}
   closeModal();toast('Despacho actualizado');go('despachos');
 }
 function viewRemito(id,back){
@@ -6571,7 +6573,7 @@ const QL_SRC={
       const base=(r,extra)=>{const o=qlObra(extra.obra);const m=qlMat(extra.matricula);return Object.assign({fecha:r.fecha,mes:(r.fecha||'').slice(0,7),unidad:qlUM(extra.matricula),sector:m.sector||r.sector||'',area:o.area||'',region:o.region||'',inspector:o.inspector||'',cuadrilla:'',supervisor:'',obra:'',contraparte:'',ref:'',solicitud:'',autorizado:'',estado:'',estadoVal:'',nBobina:'',nEdenor:'',nroDocumento:'',nroReserva:'',nroPedido:'',entra:0,sale:0,neto:0},extra)};
       DB.getAll('ingresos').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sector:r.sector}]).forEach(it=>R.push(base(r,{tipo:'Ingreso',matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantidad,entra:it.cantidad,neto:it.cantidad,contraparte:r.proveedor||'',ref:r.remitoOrigen||'',sector:it.sector||''}))));
       const _solCache={};const _getSol=c=>{if(!c)return{};if(!_solCache[c]){const all=DB.getAll('solicitudes');_solCache[c]=all.find(s=>s.codigo===c)||{}}return _solCache[c]};
-      DB.getAll('despachos').forEach(d=>{const sol=_getSol(d.solicitud);(d.items||[]).forEach(it=>{const _si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));const _doc=it.nroDocumento||d.nroDocumento||(_si&&_si.nroDocumento)||sol.nroDocumento||'';const _res=it.nroReserva||d.nroReserva||(_si&&_si.nroReserva)||sol.nroReserva||'';R.push(Object.assign(base(d,{tipo:'Despacho',matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantidad,sale:it.cantidad,neto:-it.cantidad,obra:d.obra,contraparte:d.obra,ref:d.remito||'',solicitud:d.solicitud||'',cuadrilla:d.cuadrilla||'',supervisor:d.supervisor||'',nBobina:it.nBobina||'',nEdenor:it.nEdenor||'',nroDocumento:_doc,nroReserva:_res}),{area:d.area||qlObra(d.obra).area||'',region:d.region||qlObra(d.obra).region||''}))})});
+      DB.getAll('despachos').forEach(d=>{const sol=_getSol(d.solicitud);(d.items||[]).forEach(it=>{const _si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));const _doc=it.nroDocumento||d.nroDocumento||(_si&&_si.nroDocumento)||sol.nroDocumento||'';const _res=it.nroReserva||d.nroReserva||(_si&&_si.nroReserva)||sol.nroReserva||'';const _cant=(_si&&_si.cantEntregada!=null)?_si.cantEntregada:it.cantidad;R.push(Object.assign(base(d,{tipo:'Despacho',matricula:it.matricula,descripcion:it.descripcion,cantidad:_cant,sale:_cant,neto:-_cant,obra:d.obra,contraparte:d.obra,ref:d.remito||'',solicitud:d.solicitud||'',cuadrilla:d.cuadrilla||'',supervisor:d.supervisor||'',nBobina:it.nBobina||'',nEdenor:it.nEdenor||'',nroDocumento:_doc,nroReserva:_res}),{area:d.area||qlObra(d.obra).area||'',region:d.region||qlObra(d.obra).region||''}))})});
       DB.getAll('devoluciones').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,estado:r.estado}]).forEach(it=>{const ok=it.estado==='Bueno – reingresa';R.push(base(r,{tipo:'Devolución',matricula:it.matricula,descripcion:it.descripcion,cantidad:-it.cantidad,entra:ok?it.cantidad:0,neto:ok?it.cantidad:0,obra:r.obra,contraparte:r.obra,estado:it.estado,estadoVal:r.estadoVal||'(directa)',nroDocumento:it.nroDocumento||r.nroDocumento||'',nroReserva:it.nroReserva||r.nroReserva||''}))}));
       DB.getAll('traspasos').forEach(r=>R.push(base(r,{tipo:'Traspaso obra',matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,obra:r.obraOrigen,contraparte:r.obraDestino,autorizado:r.autorizadoPor||''})));
       DB.getAll('traspcontra').forEach(r=>R.push(base(r,{tipo:'Traspaso contratista',matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sale:r.cantidad,neto:-r.cantidad,contraparte:r.contratista,autorizado:r.autorizadoPor||'',nroPedido:r.nroPedido||'',ref:r.remito||''})));
@@ -6918,7 +6920,24 @@ function healthCheck(){
     if(!cfg.solSeq&&cfg.solSeq!==0)problemas.push('Config: falta solSeq');
     if(!cfg.remitoSeq&&cfg.remitoSeq!==0)problemas.push('Config: falta remitoSeq');
   }
-  /* 7. Timestamps inválidos (fechas futuras o muy viejas) */
+  /* 7. Reparar cantidades de despachos vinculados a solicitudes */
+  const solMap={};DB.getAll('solicitudes').forEach(s=>{if(s.codigo)solMap[s.codigo]=s});
+  DB.getAll('despachos').forEach(d=>{
+    if(!d.solicitud||!solMap[d.solicitud])return;
+    const sol=solMap[d.solicitud];let changed=false;
+    const items=(d.items||[]).map(it=>{
+      const si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));
+      if(si&&si.cantEntregada!=null&&si.cantEntregada!==it.cantidad){
+        changed=true;
+        problemas.push('Despacho '+d.remito+' mat '+it.matricula+': cantidad '+it.cantidad+' → '+si.cantEntregada+' (reparado)');
+        reparaciones++;
+        return Object.assign({},it,{cantidad:si.cantEntregada});
+      }
+      return it;
+    });
+    if(changed)DB.update('despachos',d.id,{items});
+  });
+  /* 8. Timestamps inválidos (fechas futuras o muy viejas) */
   const hoy=today();const limViejo='2024-01-01';
   DB.getAll('solicitudes').forEach(s=>{
     const f=(s.fecha||'').slice(0,10);
