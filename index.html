@@ -1153,7 +1153,7 @@ async function syncEstadosDesdeSheet(){
       if(!(s.codigo in sheetMap)){
         if(s.origen==='google_sheets'){
           // No borrar si el pañol ya la tocó (preparó, entregó, ajustó cantidades)
-          const trabajada=s.preparadoPor||s.entregadoPor||s.fechaPrep||s.remito||s.despachoId||(s.items||[]).some(it=>it.cantEntregada!=null);
+          const trabajada=s.preparadoPor||s.entregadoPor||s.fechaPrep||s.editadoPor||s.remito||s.despachoId||(s.items||[]).some(it=>it.cantEntregada!=null);
           if(trabajada){return} // proteger solicitudes ya trabajadas
           if(!deleted.has(s.codigo)){deleted.add(s.codigo);}
           s._eliminar=true;
@@ -1176,7 +1176,7 @@ async function syncEstadosDesdeSheet(){
       } else if(nivelSheet>nivelLocal){
         // El Sheet tiene un estado más avanzado — otro usuario lo cambió
         // SOLO actualizar estado, NUNCA pisar items locales que el pañolero ya modificó
-        const localTocada=s.preparadoPor||s.entregadoPor||s.fechaPrep||(s.items||[]).some(it=>it.cantEntregada!=null);
+        const localTocada=s.preparadoPor||s.entregadoPor||s.fechaPrep||s.editadoPor||s.fechaEdit||(s.items||[]).some(it=>it.cantEntregada!=null);
         s.estado=estadoSheet;
         // Solo importar items del Sheet si la solicitud local no fue tocada por el pañol
         if(!localTocada&&solSheet.materiales){
@@ -4639,7 +4639,7 @@ function editarSolicitud(id){
   const mats=DB.getAll('materiales');
   const itemRows=(s.items||[]).map((it,i)=>{
     const m=mats.find(x=>String(x.matricula)===String(it.matricula))||{};
-    return `<div class="item-row ed-item" data-idx="${i}"><input class="ed-mat" value="${it.matricula}" oninput="edMatAuto(this)"><input class="ed-desc" readonly value="${m.descripcion||it.descripcion}" style="background:#f0f2f4"><input class="ed-cant" type="number" min="0" value="${it.cantidad}"><input class="ed-um" value="${it.unidad||'u'}" style="text-align:center" readonly><button class="del-btn" onclick="this.parentElement.remove()">✕</button></div>`;
+    return `<div class="item-row ed-item" data-idx="${i}"><input class="ed-mat" value="${it.matricula}" oninput="edMatAuto(this)"><input class="ed-desc" readonly value="${m.descripcion||it.descripcion}" style="background:#f0f2f4"><input class="ed-cant" type="number" min="0" value="${it.cantEntregada??it.cantidad}"><input class="ed-um" value="${it.unidad||'u'}" style="text-align:center" readonly><button class="del-btn" onclick="this.parentElement.remove()">✕</button></div>`;
   }).join('');
   openModal(`<h3>✏️ Editar solicitud ${s.codigo}</h3>
     <div style="font-size:12px;background:#fff8e6;border:1px solid #f1dfb0;border-radius:6px;padding:8px 10px;margin-bottom:12px">Podés modificar cantidades, eliminar ítems o agregar matrículas nuevas. El supervisor original no se modifica.</div>
@@ -4677,7 +4677,7 @@ function guardarEdSol(id){
   if(!s){toast('No se encontró la solicitud','err');return}
   const obsNueva=[s.obs,obsEd?`[Editado por ${currentUser.nombre} ${fmtFechaHora(nowLocal())}] ${obsEd}`:null].filter(Boolean).join(' · ');
   // Preservar campos adicionales del item original
-  items.forEach((it,i)=>{const orig=(s.items||[]).find(o=>String(o.matricula)===String(it.matricula));if(orig){if(orig.cantPedida!==undefined)it.cantPedida=orig.cantPedida;if(orig.nBobina)it.nBobina=orig.nBobina;if(orig.nEdenor)it.nEdenor=orig.nEdenor}});
+  items.forEach((it,i)=>{const orig=(s.items||[]).find(o=>String(o.matricula)===String(it.matricula));if(orig){if(orig.cantPedida!==undefined)it.cantPedida=orig.cantPedida;else if(orig.cantidad!==it.cantidad)it.cantPedida=orig.cantidad;if(orig.cantEntregada!=null||orig.cantidad!==it.cantidad)it.cantEntregada=it.cantidad;if(orig.nBobina)it.nBobina=orig.nBobina;if(orig.nEdenor)it.nEdenor=orig.nEdenor}});
   const result=DB.update('solicitudes',s.id,{items,obs:obsNueva,editadoPor:currentUser.nombre,fechaEdit:nowLocal()});
   if(!result){toast('Error al guardar — intentá de nuevo','err');return}
   if(s.codigo) syncEstadoSheet(s.codigo, s.estado, items);
@@ -6573,7 +6573,7 @@ const QL_SRC={
       const base=(r,extra)=>{const o=qlObra(extra.obra);const m=qlMat(extra.matricula);return Object.assign({fecha:r.fecha,mes:(r.fecha||'').slice(0,7),unidad:qlUM(extra.matricula),sector:m.sector||r.sector||'',area:o.area||'',region:o.region||'',inspector:o.inspector||'',cuadrilla:'',supervisor:'',obra:'',contraparte:'',ref:'',solicitud:'',autorizado:'',estado:'',estadoVal:'',nBobina:'',nEdenor:'',nroDocumento:'',nroReserva:'',nroPedido:'',entra:0,sale:0,neto:0},extra)};
       DB.getAll('ingresos').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sector:r.sector}]).forEach(it=>R.push(base(r,{tipo:'Ingreso',matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantidad,entra:it.cantidad,neto:it.cantidad,contraparte:r.proveedor||'',ref:r.remitoOrigen||'',sector:it.sector||''}))));
       const _solCache={};const _getSol=c=>{if(!c)return{};if(!_solCache[c]){const all=DB.getAll('solicitudes');_solCache[c]=all.find(s=>s.codigo===c)||{}}return _solCache[c]};
-      DB.getAll('despachos').forEach(d=>{const sol=_getSol(d.solicitud);(d.items||[]).forEach(it=>{const _si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));const _doc=it.nroDocumento||d.nroDocumento||(_si&&_si.nroDocumento)||sol.nroDocumento||'';const _res=it.nroReserva||d.nroReserva||(_si&&_si.nroReserva)||sol.nroReserva||'';const _cant=(_si&&_si.cantEntregada!=null)?_si.cantEntregada:it.cantidad;R.push(Object.assign(base(d,{tipo:'Despacho',matricula:it.matricula,descripcion:it.descripcion,cantidad:_cant,sale:_cant,neto:-_cant,obra:d.obra,contraparte:d.obra,ref:d.remito||'',solicitud:d.solicitud||'',cuadrilla:d.cuadrilla||'',supervisor:d.supervisor||'',nBobina:it.nBobina||'',nEdenor:it.nEdenor||'',nroDocumento:_doc,nroReserva:_res}),{area:d.area||qlObra(d.obra).area||'',region:d.region||qlObra(d.obra).region||''}))})});
+      DB.getAll('despachos').forEach(d=>{const sol=_getSol(d.solicitud);(d.items||[]).forEach(it=>{const _si=(sol.items||[]).find(si=>String(si.matricula)===String(it.matricula));const _doc=it.nroDocumento||d.nroDocumento||(_si&&_si.nroDocumento)||sol.nroDocumento||'';const _res=it.nroReserva||d.nroReserva||(_si&&_si.nroReserva)||sol.nroReserva||'';const _cant=(_si&&_si.cantEntregada!=null)?_si.cantEntregada:it.cantidad;const _bob=it.nBobina||(_si&&_si.nBobina)||'';const _edn=it.nEdenor||(_si&&_si.nEdenor)||'';R.push(Object.assign(base(d,{tipo:'Despacho',matricula:it.matricula,descripcion:it.descripcion,cantidad:_cant,sale:_cant,neto:-_cant,obra:d.obra,contraparte:d.obra,ref:d.remito||'',solicitud:d.solicitud||'',cuadrilla:d.cuadrilla||'',supervisor:d.supervisor||'',nBobina:_bob,nEdenor:_edn,nroDocumento:_doc,nroReserva:_res}),{area:d.area||qlObra(d.obra).area||'',region:d.region||qlObra(d.obra).region||''}))})});
       DB.getAll('devoluciones').forEach(r=>(r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,estado:r.estado}]).forEach(it=>{const ok=it.estado==='Bueno – reingresa';R.push(base(r,{tipo:'Devolución',matricula:it.matricula,descripcion:it.descripcion,cantidad:-it.cantidad,entra:ok?it.cantidad:0,neto:ok?it.cantidad:0,obra:r.obra,contraparte:r.obra,estado:it.estado,estadoVal:r.estadoVal||'(directa)',nroDocumento:it.nroDocumento||r.nroDocumento||'',nroReserva:it.nroReserva||r.nroReserva||''}))}));
       DB.getAll('traspasos').forEach(r=>R.push(base(r,{tipo:'Traspaso obra',matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,obra:r.obraOrigen,contraparte:r.obraDestino,autorizado:r.autorizadoPor||''})));
       DB.getAll('traspcontra').forEach(r=>R.push(base(r,{tipo:'Traspaso contratista',matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sale:r.cantidad,neto:-r.cantidad,contraparte:r.contratista,autorizado:r.autorizadoPor||'',nroPedido:r.nroPedido||'',ref:r.remito||''})));
