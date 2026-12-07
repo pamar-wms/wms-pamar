@@ -2076,6 +2076,11 @@ SCREENS.stormon=()=>{
     </div>
     ${pct>85?'<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:14px;font-size:12px;color:#991b1b;font-weight:600;margin-bottom:16px">⚠ Almacenamiento alto — Hacé una extracción de movimientos y considerá limpiar registros antiguos para liberar espacio.</div>':''}
     ${pct>60&&pct<=85?'<div style="background:#fffbeb;border:1px solid #fbbf24;border-radius:10px;padding:14px;font-size:12px;color:#92400e;font-weight:600;margin-bottom:16px">⚡ Almacenamiento moderado — Controlá periódicamente y hacé respaldos con la extracción de movimientos.</div>':''}
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn" style="font-size:11px" onclick="if(confirm('¿Borrar TODAS las notificaciones de TODOS los usuarios? Libera bastante espacio.')){DB.save('notificaciones',[]);toast('Notificaciones purgadas ✓');go('stormon')}">🔔 Purgar notificaciones (${DB.count('notificaciones')} registros)</button>
+      <button class="btn" style="font-size:11px" onclick="if(confirm('¿Borrar historial de consultas guardadas?')){DB.save('consultas',[]);toast('Consultas purgadas ✓');go('stormon')}">📋 Purgar consultas (${DB.count('consultas')} registros)</button>
+      <button class="btn" style="font-size:11px" onclick="if(confirm('¿Limpiar solicitudes eliminadas del registro?')){try{localStorage.removeItem('wms_sol_deleted');toast('Registro de eliminadas limpiado ✓');go('stormon')}catch(e){toast('Error','err')}}">🗑️ Limpiar registro sol. eliminadas</button>
+    </div>
     <h3 style="font-size:14px;color:var(--steel);margin-bottom:10px">📊 Detalle por tabla</h3>
     <div class="tablewrap"><table style="font-size:12px">
       <thead><tr><th style="text-align:left">Tabla</th><th style="text-align:right">Registros</th><th style="text-align:right">Tamaño</th><th style="text-align:right">% del total</th><th style="width:120px"></th></tr></thead>
@@ -2096,8 +2101,72 @@ SCREENS.stormon=()=>{
       • Las tablas más pesadas suelen ser <b>despachos</b>, <b>ingresos</b> y <b>solicitudes</b>.<br>
       • Los datos se sincronizan a SharePoint si tenés la conexión activa.
     </div>
+    <div style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px">
+      <h3 style="font-size:14px;color:var(--steel);margin-bottom:10px">🧹 Limpiar registros antiguos</h3>
+      <p style="font-size:12px;color:var(--gray);margin-bottom:12px">Eliminá movimientos anteriores a una fecha para liberar espacio. <b>¡Hacé un respaldo primero!</b> (Extracción de movimientos)</p>
+      <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+        <div class="field"><label style="font-size:10px;color:var(--gray);font-weight:600">Fecha límite (elimina anteriores a)</label><input type="date" id="purge-date" style="border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:12.5px"></div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <label style="font-size:10px;color:var(--gray);font-weight:600">Tablas a limpiar</label>
+          <div style="display:flex;gap:8px;font-size:12px">
+            <label><input type="checkbox" class="purge-tbl" value="despachos" checked> Despachos</label>
+            <label><input type="checkbox" class="purge-tbl" value="ingresos" checked> Ingresos</label>
+            <label><input type="checkbox" class="purge-tbl" value="devoluciones" checked> Devoluciones</label>
+            <label><input type="checkbox" class="purge-tbl" value="traspasos" checked> Traspasos</label>
+            <label><input type="checkbox" class="purge-tbl" value="traspcontra" checked> TraspContra</label>
+            <label><input type="checkbox" class="purge-tbl" value="solicitudes"> Solicitudes</label>
+          </div>
+        </div>
+        <button class="btn" style="background:#c53727;color:#fff;border-color:#c53727;font-size:12px" onclick="purgarRegistros()">🗑️ Purgar</button>
+      </div>
+      <div id="purge-result" style="margin-top:10px;font-size:12px;display:none"></div>
+    </div>
   </div>`;
 };
+function purgarRegistros(){
+  const dateEl=document.getElementById('purge-date');
+  const resEl=document.getElementById('purge-result');
+  if(!dateEl||!dateEl.value){toast('Seleccioná una fecha límite','err');return}
+  const limite=dateEl.value;
+  const checks=document.querySelectorAll('.purge-tbl:checked');
+  const tablas=Array.from(checks).map(c=>c.value);
+  if(!tablas.length){toast('Seleccioná al menos una tabla','err');return}
+  if(!confirm('⚠ ATENCIÓN: Esto eliminará PERMANENTEMENTE todos los registros anteriores al '+limite+' de las tablas: '+tablas.join(', ')+'.\n\n¿Estás seguro? (hacé un respaldo primero)')){return}
+  let totalBorrados=0;const detalle=[];
+  tablas.forEach(t=>{
+    const all=DB.getAll(t);
+    const antes=all.length;
+    if(t==='solicitudes'){
+      /* Para solicitudes: solo eliminar las que están Eliminada/Entregado y son anteriores a la fecha */
+      const keep=all.filter(r=>{
+        const f=(r.fecha||'').slice(0,10);
+        if(f&&f<limite&&['Eliminada','Entregado','Rechazada'].includes(r.estado))return false;
+        return true;
+      });
+      DB.save(t,keep);
+      const borrados=antes-keep.length;
+      totalBorrados+=borrados;
+      if(borrados)detalle.push(t+': '+borrados+' eliminados (solo Eliminada/Entregado/Rechazada)');
+    } else {
+      const keep=all.filter(r=>{const f=(r.fecha||'').slice(0,10);return !f||f>=limite});
+      DB.save(t,keep);
+      const borrados=antes-keep.length;
+      totalBorrados+=borrados;
+      if(borrados)detalle.push(t+': '+borrados+' eliminados');
+    }
+  });
+  if(resEl){
+    resEl.style.display='';
+    if(totalBorrados){
+      resEl.innerHTML='<div style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;padding:10px;color:#065f46"><b>✓ Se eliminaron '+totalBorrados+' registros</b><br>'+detalle.join('<br>')+'</div>';
+    } else {
+      resEl.innerHTML='<div style="background:#fffbeb;border:1px solid #fbbf24;border-radius:8px;padding:10px;color:#92400e">No se encontraron registros anteriores al '+limite+' para eliminar.</div>';
+    }
+  }
+  toast('Purga completada: '+totalBorrados+' registros eliminados');
+  /* Refrescar la pantalla después de un momento */
+  setTimeout(()=>go('stormon'),1500);
+}
 /* ══════════════════════════════════════════════════════════
    PANTALLA: Monitor de Diagnóstico
    ══════════════════════════════════════════════════════════ */
@@ -4477,7 +4546,7 @@ function notify(ids,icon,texto,solId,screen){
   const all=DB.getAll('notificaciones');let nid=DB.nextId('notificaciones')-1;
   const f=nowLocal();
   set.forEach(uid=>all.push({id:++nid,para:uid,icon,texto,solId:solId||null,screen:screen||null,fecha:f,leida:false}));
-  DB.save('notificaciones',all.slice(-1500));
+  DB.save('notificaciones',all.slice(-500));
 }
 function notifSol(s,evento){
   const dueños=[...usersForPerson(s.supervisor),...usersForPerson(s.pidioUsuario)];
