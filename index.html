@@ -1068,7 +1068,7 @@ async function solImportarNuevas(){
         cuadrilla:sol.cuadrilla||'',
         supervisor:sol.supervisor||sol.cuadrilla||'',
         pidioUsuario:sol.cuadrilla||sol.solicitanteDime||'Cuadrilla (formulario)',
-        fecha:sol.fecha||new Date().toLocaleString('es-AR'),
+        fecha:normalizeFecha(sol.fecha)||nowLocal(),
         items:items.map(it=>({
           matricula:String(it.matricula||''),
           descripcion:it.descripcion||it.material||'',
@@ -1237,7 +1237,7 @@ async function syncEstadosDesdeSheet(){
         cuadrilla:solSheet.cuadrilla||'',
         supervisor:solSheet.supervisor||solSheet.cuadrilla||'',
         pidioUsuario:solSheet.cuadrilla||solSheet.solicitanteDime||'',
-        fecha:solSheet.fecha||'',
+        fecha:normalizeFecha(solSheet.fecha)||'',
         items:items,
         obs:solSheet.observaciones||'',
         esDime:esDime,
@@ -1880,7 +1880,17 @@ function matLookup(mat){
   const m=DB.getAll('materiales').find(r=>String(r.matricula)===k);
   return m?m.descripcion:null;
 }
-function fmtDate(d){if(!d)return'—';const p=d.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
+function normalizeFecha(f){
+  if(!f)return'';
+  f=String(f).trim();
+  // Ya es ISO: 2026-12-09 o 2026-12-09T10:42:05
+  if(/^\d{4}-\d{2}-\d{2}/.test(f))return f;
+  // Formato locale es-AR: "9/12/2026, 10:42:05" o "9/12/2026 10:42:05"
+  const m=f.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[,\s]*(\d{1,2}:\d{2}(?::\d{2})?)?/);
+  if(m){const dd=m[1].padStart(2,'0'),mm=m[2].padStart(2,'0'),yyyy=m[3],time=m[4]||'';return yyyy+'-'+mm+'-'+dd+(time?'T'+time:'');}
+  return f;
+}
+function fmtDate(d){if(!d)return'—';d=normalizeFecha(d);const p=d.split('-');return(p[2]||'').substring(0,2)+'/'+p[1]+'/'+p[0]}
 function today(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function pillRegion(r){const c={R1:'r1',R2:'r2',R3:'r3'};return `<span class="pill ${c[r]||'r1'}">${r}</span>`}
 function pillEstado(e){return e==='Activa'?'<span class="pill act">Activa</span>':'<span class="pill fin">Finalizada</span>'}
@@ -4693,7 +4703,7 @@ function supOpts(){
   return sups.map(n=>`<option${n===def?' selected':''}>${n}</option>`).join('');
 }
 function nowLocal(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
-function fmtFechaHora(iso){if(!iso)return'—';const d=iso.slice(0,10),t=iso.length>10?iso.slice(11,16):'';return fmtDate(d)+(t?' · '+t+' hs':'')}
+function fmtFechaHora(iso){if(!iso)return'—';iso=normalizeFecha(iso);const d=iso.slice(0,10),t=iso.length>10?iso.slice(11,16):'';return fmtDate(d)+(t?' · '+t+' hs':'')}
 function stockMap(){
   /* Usa _calcStockActual para evitar duplicar lógica de stock */
   return _calcStockActual();
