@@ -3527,7 +3527,7 @@ function confirmImportIngreso(){
 
 // ─── DESPACHOS ───────────────────────────
 SCREENS.despachos=()=>{
-  const rows=DB.getAll('despachos');
+  const rows=DB.getAll('despachos').sort((a,b)=>(normalizeFecha(b.fecha)||'').localeCompare(normalizeFecha(a.fecha)||''));
   const editable=canEditOps();
   let tbody='';
   rows.forEach(r=>{
