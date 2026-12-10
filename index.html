@@ -957,6 +957,8 @@ function syncEstadoSheet(codigo, nuevoEstado, items){
 function syncEliminarSheet(codigo){
   if(!codigo) return;
   _sheetQueue.push({action:'eliminar_solicitud', codigo});_sheetFlush();
+  /* También enviar como update_estado por si eliminar_solicitud no se procesa */
+  _sheetQueue.push({action:'update_estado', codigo, estado:'Eliminada'});_sheetFlush();
 }
 
 // ── EXPORTAR DATOS MAESTROS PARA FORMULARIO CUADRILLAS (Google Sheets) ──
@@ -1266,6 +1268,16 @@ async function syncEstadosDesdeSheet(){
       if(document.querySelector('.sol-tabs')) go('solicitudes');
     }
     if(_importados>0) console.log('[Sync] TOTAL importados del Sheet: '+_importados+' solicitudes');
+    /* Re-enviar eliminaciones que el Sheet no procesó (siguen activas) */
+    deleted.forEach(cod=>{
+      const enSheet=sheetMap[cod];
+      if(enSheet && enSheet.estado!=='Eliminada'){
+        console.log('[Sync] Re-enviando eliminación de '+cod+' (Sheet tiene estado: '+enSheet.estado+')');
+        _sheetQueue.push({action:'eliminar_solicitud', codigo:cod});
+        _sheetQueue.push({action:'update_estado', codigo:cod, estado:'Eliminada'});
+      }
+    });
+    if(_sheetQueue.length) _sheetFlush();
     diagLog('sync-estados','Sync estados OK — '+cambios+' cambios, '+_importados+' importados del Sheet');
   }catch(e){
     console.log('Sync estados error:',e);
@@ -4716,7 +4728,31 @@ function solItemsDet(s){
 /* Helper: solicitudes filtradas sin las eliminadas localmente */
 function getSolsClean(){
   const del=new Set(JSON.parse(localStorage.getItem('wms_sol_deleted')||'[]'));
-  return del.size?DB.getAll('solicitudes').filter(s=>!s.codigo||!del.has(s.codigo)):DB.getAll('solicitudes');
+  return DB.getAll('solicitudes').filter(s=>{
+    if(s.estado==='Eliminada') return false;
+    if(del.size && s.codigo && del.has(s.codigo)) return false;
+    return true;
+  });
+}
+function limpiarSolsFinalizadas(){
+  const todas=DB.getAll('solicitudes');
+  const finales=['Entregado','Rechazada','Eliminada'];
+  const aLimpiar=todas.filter(s=>finales.includes(s.estado));
+  if(!aLimpiar.length){toast('No hay solicitudes finalizadas para limpiar');return}
+  const hoy=today();
+  if(!confirm('Se van a eliminar '+aLimpiar.length+' solicitudes finalizadas (Entregado / Rechazada / Eliminada) de TODAS las áreas.\n\nEsto las elimina de esta PC y del Sheet.\n\n¿Continuar?'))return;
+  const deleted=JSON.parse(localStorage.getItem('wms_sol_deleted')||'[]');
+  aLimpiar.forEach(s=>{
+    if(s.codigo&&!deleted.includes(s.codigo)){
+      deleted.push(s.codigo);
+      syncEliminarSheet(s.codigo);
+    }
+  });
+  localStorage.setItem('wms_sol_deleted',JSON.stringify(deleted));
+  const quedan=todas.filter(s=>!finales.includes(s.estado));
+  DB.save('solicitudes',quedan);
+  toast(aLimpiar.length+' solicitudes finalizadas eliminadas ✓');
+  go('solicitudes');
 }
 function canDeleteSol(){return ['super','gerencial','admin'].includes(currentUser.rol)}
 function canEditSol(s){
@@ -5320,7 +5356,8 @@ SCREENS.solicitudes=()=>{
     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
       <button onclick="solImportarNuevas().then(()=>go('solicitudes'))" style="padding:8px 16px;background:var(--edenor);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">🔄 Importar solicitudes</button>
       ${isAdminLevel()?`<button onclick="exportarMaestros()" style="padding:8px 16px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">📤 Exportar datos para cuadrillas</button>
-      <a href="https://pamar-wms.github.io/wms-pamar/solicitud.html" target="_blank" style="padding:8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:600;color:var(--steel);text-decoration:none;cursor:pointer">📱 Ver formulario cuadrillas</a>`:''}
+      <a href="https://pamar-wms.github.io/wms-pamar/solicitud.html" target="_blank" style="padding:8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:600;color:var(--steel);text-decoration:none;cursor:pointer">📱 Ver formulario cuadrillas</a>
+      <button onclick="limpiarSolsFinalizadas()" style="padding:8px 16px;background:#b3261e;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">🧹 Limpiar finalizadas</button>`:''}
     </div>
   </div>`;
 };
