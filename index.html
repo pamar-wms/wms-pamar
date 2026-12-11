@@ -4756,6 +4756,10 @@ function limpiarSolsFinalizadas(){
 }
 function canDeleteSol(){return ['super','gerencial','admin'].includes(currentUser.rol)}
 function canEditSol(s){
+  /* En Pend. aprobación solo pueden editar quienes pueden aprobar esa área */
+  if(s&&s.estado===EST_APROB){
+    return canAprobar(s);
+  }
   if(['super','gerencial','admin','jefedep'].includes(currentUser.rol))return true;
   /* Supervisores pueden editar sus propias solicitudes antes de que se preparen */
   if(currentUser.rol==='sup'&&s&&[EST_APROB,'Pendiente'].includes(s.estado)&&esMia(s))return true;
