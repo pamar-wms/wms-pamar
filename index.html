@@ -3248,14 +3248,19 @@ function viewReserva(id){
   const tbody=items.map(it=>{
     const yaDesp=despObra.reduce((s,d)=>s+(d.items||[]).filter(x=>String(x.matricula)===String(it.matricula)).reduce((ss,x)=>ss+x.cantidad,0),0);
     const restante=it.cantidad-yaDesp;
+    const pct=it.cantidad>0?Math.round(yaDesp/it.cantidad*100):0;
+    const pctColor=pct>=100?'#0a9b5e':pct>50?'#e68a00':'#3b82f6';
     const color=restante<=0?'#0a9b5e':yaDesp>0?'#e68a00':'var(--ink)';
-    return `<tr><td><code>${it.matricula}</code></td><td>${it.descripcion}</td><td style="text-align:right"><b>${fmtNum(it.cantidad)}</b></td><td style="text-align:right">${fmtNum(yaDesp)}</td><td style="text-align:right;color:${color};font-weight:700">${fmtNum(restante)}</td></tr>`;
+    return `<tr><td><code>${it.matricula}</code></td><td>${it.descripcion}</td><td style="text-align:right"><b>${fmtNum(it.cantidad)}</b></td><td style="text-align:right">${fmtNum(yaDesp)}</td><td style="text-align:right;color:${color};font-weight:700">${fmtNum(restante)}</td><td style="width:90px"><div style="display:flex;align-items:center;gap:4px"><div style="flex:1;height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden"><div style="width:${Math.min(pct,100)}%;height:100%;background:${pctColor};border-radius:3px"></div></div><span style="font-size:10px;color:${pctColor};font-weight:600;white-space:nowrap">${pct}%</span></div></td></tr>`;
   }).join('');
+  const m=document.querySelector('.modal');
   openModal(`<h3>📋 Reserva #${r.id}</h3>
     <div class="fgrid"><div class="field"><label>Fecha</label><div>${fmtDate(r.fecha)}</div></div><div class="field"><label>Obra</label><div><b>${r.obra}</b></div></div>${r.nroReserva?`<div class="field"><label>N° Reserva / Pedido</label><div><b>${r.nroReserva}</b></div></div>`:''}</div>
     ${r.obs?'<p style="font-size:12px;color:var(--gray)">Obs: '+r.obs+'</p>':''}
-    <table style="margin-top:10px"><thead><tr><th>Matrícula</th><th>Descripción</th><th>Reservado</th><th>Despachado</th><th>Pendiente</th></tr></thead><tbody>${tbody}</tbody></table>
+    <div style="overflow-x:auto"><table style="margin-top:10px;min-width:650px"><thead><tr><th>Matrícula</th><th>Descripción</th><th>Reservado</th><th>Despachado</th><th>Pendiente</th><th>Avance</th></tr></thead><tbody>${tbody}</tbody></table></div>
     <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cerrar</button><button class="btn primary" onclick="closeModal();editReserva(${r.id})">✏️ Editar</button></div>`);
+  /* Agrandar modal para reservas */
+  const md=document.querySelector('.modal');if(md)md.style.width='750px';
 }
 let editingReservaId=null;
 function editReserva(id){
