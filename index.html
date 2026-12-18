@@ -1855,26 +1855,43 @@ function migratePermisos(){
     localStorage.setItem('wms_mig_v25','1');
   }
 
-  /* ── Migración v26: Limpiar despachos duplicados con sufijo -XX ── */
-  if(!localStorage.getItem('wms_mig_v26')){
-    const desp=DB.getAll('despachos');
+  /* ── Migración v26b: Limpiar despachos duplicados (sufijos + ítems internos) ── */
+  if(!localStorage.getItem('wms_mig_v26b')){
+    let desp=DB.getAll('despachos');
     const antes=desp.length;
-    const limpios=desp.filter(d=>{
+    /* Paso 1: eliminar despachos con sufijo -XX donde existe el remito base */
+    desp=desp.filter(d=>{
       if(!d.remito)return true;
-      // Detectar remitos con sufijo de 2+ letras mayúsculas al final (ej: -JA, -DZ, -NX duplicados)
       const m=d.remito.match(/-([A-Z]{2,})$/);
-      if(!m)return true; // sin sufijo → conservar
-      // Ver si existe el remito base (sin sufijo)
+      if(!m)return true;
       const base=d.remito.replace(/-[A-Z]{2,}$/,'');
-      const existeBase=desp.some(x=>x.remito===base);
-      return !existeBase; // si existe el base, este es duplicado → eliminar
+      return !desp.some(x=>x.remito===base);
     });
-    const borrados=antes-limpios.length;
+    /* Paso 2: dentro del mismo remito, eliminar ítems con matrícula repetida */
+    const porRemito={};
+    desp.forEach(d=>{if(d.remito){if(!porRemito[d.remito])porRemito[d.remito]=[];porRemito[d.remito].push(d)}});
+    const idsElim=new Set();
+    Object.values(porRemito).forEach(items=>{
+      if(items.length<=1)return;
+      const visto={};
+      items.forEach(d=>{
+        const mat=String(d.matricula||d.material||'');
+        if(!mat)return;
+        if(visto[mat]){
+          const prevC=Number(visto[mat].cantidad||visto[mat].cant||0);
+          const currC=Number(d.cantidad||d.cant||0);
+          if(currC>prevC){idsElim.add(visto[mat].id);visto[mat]=d}
+          else{idsElim.add(d.id)}
+        }else{visto[mat]=d}
+      });
+    });
+    if(idsElim.size>0)desp=desp.filter(d=>!idsElim.has(d.id));
+    const borrados=antes-desp.length;
     if(borrados>0){
-      DB.save('despachos',limpios);
-      console.log('[Mig v26] Eliminados '+borrados+' despachos duplicados con sufijo');
+      DB.save('despachos',desp);
+      console.log('[Mig v26] Eliminados '+borrados+' despachos/ítems duplicados');
     }
-    localStorage.setItem('wms_mig_v26','1');
+    localStorage.setItem('wms_mig_v26b','1');
   }
 }
 
