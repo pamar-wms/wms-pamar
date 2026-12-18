@@ -595,9 +595,8 @@ const DB={
   update(t,id,changes){const d=this.getAll(t);const sid=String(id);const i=d.findIndex(r=>String(r.id)===sid);if(i<0)return null;Object.assign(d[i],changes);this.save(t,d);return d[i]},
   del(t,id){const sid=String(id);const d=this.getAll(t).filter(r=>String(r.id)!==sid);this.save(t,d)},
   get(t,id){const sid=String(id);return this.getAll(t).find(r=>String(r.id)===sid)||null},
-  _lastId:0,
-  /* IDs únicos entre PCs: basados en fecha/hora (ms) + azar. Nunca chocan con IDs viejos. */
-  nextId(t){const d=this.getAll(t);let mx=0;if(Array.isArray(d))d.forEach(r=>{const v=+(r&&r.id)||0;if(v>mx)mx=v});const base=Date.now()*100+Math.floor(Math.random()*100);const id=Math.max(mx+1,this._lastId+1,base);this._lastId=id;return id},
+  /* IDs secuenciales simples: max existente + 1 */
+  nextId(t){const d=this.getAll(t);let mx=0;if(Array.isArray(d))d.forEach(r=>{const v=+(r&&r.id)||0;if(v>mx)mx=v});return mx+1},
   count(t){return this.getAll(t).length}
 };
 
@@ -1983,6 +1982,43 @@ function migratePermisos(){
       console.log('[Migración v24] Eliminados '+dupes+' duplicados de solicitudes');
     }
     localStorage.setItem('wms_mig_v24','1');
+  }
+
+  /* v25: Renumerar IDs gigantes (timestamp-based) a secuenciales en maestros */
+  if(!localStorage.getItem('wms_mig_v25')){
+    const maestros=['materiales','obras','cuadrillas','supervisores','areas','regiones','sectores','proveedores','usuarios'];
+    maestros.forEach(tabla=>{
+      const rows=DB.getAll(tabla);
+      if(!rows.length)return;
+      const hasGiant=rows.some(r=>r.id>999999);
+      if(!hasGiant)return;
+      /* Crear mapa viejo→nuevo */
+      const idMap={};
+      rows.sort((a,b)=>{
+        const ca=a.creado||'',cb=b.creado||'';
+        return ca<cb?-1:ca>cb?1:(a.id-b.id);
+      });
+      rows.forEach((r,i)=>{idMap[r.id]=i+1;r.id=i+1;});
+      DB.save(tabla,rows);
+      console.log('[Migración v25] Renumerados '+rows.length+' registros en '+tabla);
+
+      /* Actualizar referencias en despachos/ingresos/solicitudes si es usuarios */
+      if(tabla==='usuarios'){
+        /* Actualizar currentUser.id en notificaciones */
+        const notifs=DB.getAll('notificaciones');
+        let nc=0;
+        notifs.forEach(n=>{if(n.para&&idMap[n.para]){n.para=idMap[n.para];nc++}});
+        if(nc)DB.save('notificaciones',notifs);
+      }
+      if(tabla==='obras'){
+        /* Actualizar obraId en cuadrillas */
+        const cuads=DB.getAll('cuadrillas');
+        let cc=0;
+        cuads.forEach(c=>{if(c.obraId&&idMap[c.obraId]){c.obraId=idMap[c.obraId];cc++}});
+        if(cc)DB.save('cuadrillas',cuads);
+      }
+    });
+    localStorage.setItem('wms_mig_v25','1');
   }
 }
 
