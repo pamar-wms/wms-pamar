@@ -1828,7 +1828,8 @@ function migratePermisos(){
     }
     localStorage.setItem('wms_mig_v24','1');
   }
-  /* ── v25: renumerar IDs gigantes (timestamp-based) a secuenciales ── */
+
+  /* ── Migración v25: Renumerar IDs gigantes a secuenciales ── */
   if(!localStorage.getItem('wms_mig_v25')){
     const tablas=['materiales','obras','cuadrillas','supervisores','usuarios','despachos','solicitudes','devoluciones','traspasos','contratistas','ingresos','medidores','reservas','notificaciones'];
     let totalFix=0;
@@ -1836,14 +1837,12 @@ function migratePermisos(){
       const data=DB.getAll(t);
       const giants=data.filter(r=>r.id>1000000);
       if(!giants.length)return;
-      /* Renumerar: empezar desde max id normal + 1 */
       const normalMax=data.filter(r=>r.id<=1000000).reduce((mx,r)=>Math.max(mx,r.id),0);
       let nextN=normalMax+1;
       const idMap={};
       giants.sort((a,b)=>a.id-b.id).forEach(g=>{idMap[g.id]=nextN;g.id=nextN;nextN++});
       DB.save(t,data);
       totalFix+=giants.length;
-      /* Actualizar referencias cruzadas en solicitudes (despachoId) */
       if(t==='despachos'){
         const sols=DB.getAll('solicitudes');
         let solUpd=false;
@@ -1859,7 +1858,6 @@ function migratePermisos(){
   if(!localStorage.getItem('wms_mig_v26c')){
     let desp=DB.getAll('despachos');
     const antes=desp.length;
-    /* Paso 1: agrupar por solicitud y conservar solo un remito por solicitud */
     const porSol={};
     desp.forEach(d=>{
       const sol=d.solicitudId||d.solicitud||'';
@@ -1871,13 +1869,11 @@ function migratePermisos(){
     Object.values(porSol).forEach(items=>{
       const remitos=[...new Set(items.map(d=>d.remito).filter(Boolean))];
       if(remitos.length<=1)return;
-      /* preferir remito sin sufijo -XX */
       const sinSuf=remitos.find(r=>!/-[A-Z]{2,}$/.test(r));
       const mantener=sinSuf||remitos[0];
       items.forEach(d=>{if(d.remito&&d.remito!==mantener)idsElim.add(d.id)});
     });
     if(idsElim.size>0)desp=desp.filter(d=>!idsElim.has(d.id));
-    /* Paso 2: dentro del mismo remito, deduplicar ítems por matrícula */
     const porRem={};
     desp.forEach(d=>{if(d.remito){if(!porRem[d.remito])porRem[d.remito]=[];porRem[d.remito].push(d)}});
     const idsElim2=new Set();
@@ -1909,7 +1905,6 @@ function migratePermisos(){
       const m=d.remito.match(/^(.+)-[A-Z]{2,}$/);
       if(!m)return;
       let nuevoRem=m[1];
-      /* Si el remito base ya existe en otro despacho, agregar sufijo numérico */
       if(remitosUsados.has(nuevoRem)){
         let n=2;
         while(remitosUsados.has(nuevoRem+'-'+n))n++;
@@ -1927,7 +1922,7 @@ function migratePermisos(){
     localStorage.setItem('wms_mig_v26c','1');
   }
 
-  /* ── Migración v27: Quitar sufijos -XX de remitos (para PCs que ya corrieron v26c) ── */
+  /* ── Migración v27: Quitar sufijos -XX (para PCs que ya corrieron v26c sin Paso 3) ── */
   if(!localStorage.getItem('wms_mig_v27')){
     let desp=DB.getAll('despachos');
     let sufFix2=0;
@@ -5724,7 +5719,7 @@ function fillUsrEdenorSelect(selId){
 }
 function nsObraChanged(){
   const sel=document.getElementById('ns-obra');if(!sel)return;
-  const obraNombre=sel.value.split(' · ')[1]||sel.value;
+  const obraNombre=sel.value;
   const area=obraArea(obraNombre);
   const areaSel=document.getElementById('ns-area');
   if(areaSel&&area){areaSel.value=area;nsAreaChanged();}
