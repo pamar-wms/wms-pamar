@@ -473,7 +473,6 @@
     <span id="sb-user">Usuario: <b>Guillermo</b> (Control total)</span>
     <span id="sb-stats">Registros: <b>cargando…</b></span>
     <span id="sb-sync" style="cursor:pointer;display:none" onclick="syncSP()" title="Sincronizar con SharePoint">🔄 Sincronizar</span>
-    <span id="sb-lastsync" style="display:none;font-weight:600"></span>
     <span id="sb-ms" style="cursor:pointer;display:none" onclick="msLoginFromApp()" title="Conectar con Microsoft SharePoint">⚠ SharePoint desconectado</span>
     <span style="margin-left:auto">🎄 WMS PAMAR v1.0 · ¡Felices Fiestas! 🎅</span>
   </div>
@@ -493,110 +492,16 @@ function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/<
 /* ══════════════════════════════════════════════════════════
    DATA LAYER — localStorage (ready for SharePoint swap)
    ══════════════════════════════════════════════════════════ */
-/* ══════════════════════════════════════════════════════════
-   SYNC v2 — merge por registro + borrados compartidos (tombstones)
-   ══════════════════════════════════════════════════════════ */
-/* Clave estable de un registro: solicitudes por código, el resto por id+fecha de creación */
-function recKey(t,r){
-  if(!r||typeof r!=='object')return 'j:'+JSON.stringify(r);
-  if(t==='solicitudes'&&r.codigo)return 'c:'+r.codigo;
-  if(r.id!=null)return 'i:'+r.id+'|'+(r.creado||'');
-  const c={...r};delete c._mod;return 'j:'+JSON.stringify(c);
-}
-const TOMB_DIAS=120;
-const TOMB={
-  get(){try{const o=JSON.parse(localStorage.getItem('wms_tombstones'));return(o&&typeof o==='object'&&!Array.isArray(o))?o:{}}catch(e){return{}}},
-  set(o){localStorage.setItem('wms_tombstones',JSON.stringify(o))},
-  add(t,keys){
-    if(!keys||!keys.length)return;
-    const o=this.get();o[t]=o[t]||{};const now=Date.now();
-    keys.forEach(k=>{o[t][k]=now});
-    this.set(o);
-    /* Solicitudes: además anotar el código en la lista de borradas que usa el sync del Sheet */
-    if(t==='solicitudes'){
-      try{const del=JSON.parse(localStorage.getItem('wms_sol_deleted')||'[]');let ch=false;
-        keys.forEach(k=>{if(k.startsWith('c:')){const c=k.slice(2);if(!del.includes(c)){del.push(c);ch=true}}});
-        if(ch)localStorage.setItem('wms_sol_deleted',JSON.stringify(del.slice(-3000)));}catch(e){}
-    }
-    if(typeof SP!=='undefined'&&SP){SP._tombDirty=true;if(SP.ready){clearTimeout(DB._pushTimers.tombstones);DB._pushTimers.tombstones=setTimeout(()=>SP.pushTable('tombstones'),150)}}
-  },
-  merge(a,b){
-    const out={};const lim=Date.now()-TOMB_DIAS*86400000;
-    [a,b].forEach(src=>{if(!src||typeof src!=='object'||Array.isArray(src))return;
-      Object.keys(src).forEach(t=>{const m=src[t];if(!m||typeof m!=='object')return;out[t]=out[t]||{};
-        Object.keys(m).forEach(k=>{const ts=+m[k]||0;if(ts<lim)return;if(!out[t][k]||ts>out[t][k])out[t][k]=ts})})});
-    return out;
-  },
-  /* Pasar a wms_sol_deleted los códigos de solicitudes borradas en otras PCs */
-  syncSolDeleted(){
-    const o=this.get();const m=o.solicitudes||{};
-    try{const del=JSON.parse(localStorage.getItem('wms_sol_deleted')||'[]');const set=new Set(del);let ch=false;
-      Object.keys(m).forEach(k=>{if(k.startsWith('c:')){const c=k.slice(2);if(!set.has(c)){del.push(c);set.add(c);ch=true}}});
-      if(ch)localStorage.setItem('wms_sol_deleted',JSON.stringify(del.slice(-3000)));}catch(e){}
-  }
-};
-/* Combina la versión local y la remota de una tabla sin perder registros de ninguna PC */
-function mergeRows(t,local,remote,tomb){
-  if(!Array.isArray(local)||!Array.isArray(remote)){
-    /* Tabla objeto (config): contadores → el mayor; resto → local */
-    const L=(local&&typeof local==='object'&&!Array.isArray(local))?local:{};
-    const R=(remote&&typeof remote==='object'&&!Array.isArray(remote))?remote:{};
-    const out={...R,...L};
-    Object.keys(R).forEach(k=>{if(typeof R[k]==='number'&&typeof L[k]==='number')out[k]=Math.max(R[k],L[k])});
-    return out;
-  }
-  const tb=(tomb&&tomb[t])||{};
-  const map=new Map();const order=[];
-  local.forEach(r=>{const k=recKey(t,r);if(!map.has(k)){map.set(k,r);order.push(k)}else if(((r&&r._mod)||0)>((map.get(k)&&map.get(k)._mod)||0))map.set(k,r)});
-  remote.forEach(r=>{const k=recKey(t,r);const ex=map.get(k);if(!ex){map.set(k,r);order.push(k)}else if(((r&&r._mod)||0)>((ex&&ex._mod)||0))map.set(k,r)});
-  const out=[];
-  order.forEach(k=>{const r=map.get(k);const ts=tb[k];if(ts&&ts>=((r&&r._mod)||0))return;out.push(r)});
-  return out;
-}
-/* Código corto de esta PC (va al final de remitos y solicitudes para que nunca se repitan) */
-function pcCode(){
-  let c=localStorage.getItem('wms_pc_code');
-  if(!c){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';c=A[Math.floor(Math.random()*24)]+A[Math.floor(Math.random()*24)];localStorage.setItem('wms_pc_code',c)}
-  return c;
-}
-/* Próximo número de documento: secuencia compartida (se combina con la mayor de todas las PCs) + código de PC */
-function nextDocNum(field,prefix,pad,existe){
-  const cfg=DB.getAll('config');const c=(cfg&&typeof cfg==='object'&&!Array.isArray(cfg))?cfg:{};
-  let seq=(c[field]||0)+1;
-  const mk=n=>prefix+String(n).padStart(pad||7,'0')+'-'+pcCode();
-  let num=mk(seq);let i=0;
-  while(existe&&existe(num)&&i<50){seq++;num=mk(seq);i++}
-  DB.save('config',{...c,[field]:seq});
-  return num;
-}
-/* Mostrar IDs largos de forma corta */
-function fmtId(id){const s=String(id);return s.length>8?s.slice(-6):s}
 const DB={
   _k(t){return 'wms_'+t},
   getAll(t){try{return JSON.parse(localStorage.getItem(this._k(t)))||[]}catch(e){return[]}},
   _pushTimers:{},
-  save(t,d){
-    /* Sync v2: marcar registros modificados (_mod) y registrar borrados (tombstones) */
-    if(Array.isArray(d)){
-      try{
-        const prev=this.getAll(t);const now=Date.now();
-        const prevMap=new Map();
-        if(Array.isArray(prev))prev.forEach(r=>{if(r&&typeof r==='object')prevMap.set(recKey(t,r),JSON.stringify(r))});
-        const newKeys=new Set();
-        d.forEach(r=>{if(!r||typeof r!=='object')return;const k=recKey(t,r);newKeys.add(k);const pj=prevMap.get(k);if(pj===undefined||pj!==JSON.stringify(r))r._mod=now});
-        const removed=[];prevMap.forEach((v,k)=>{if(!newKeys.has(k))removed.push(k)});
-        if(removed.length)TOMB.add(t,removed);
-      }catch(e){console.warn('DB.save tracking',t,e)}
-    }
-    localStorage.setItem(this._k(t),JSON.stringify(d));
-    if(SP&&SP.ready){clearTimeout(this._pushTimers[t]);this._pushTimers[t]=setTimeout(()=>SP.pushTable(t),200)}
-  },
+  save(t,d){localStorage.setItem(this._k(t),JSON.stringify(d));if(SP&&SP.ready){clearTimeout(this._pushTimers[t]);this._pushTimers[t]=setTimeout(()=>SP.pushTable(t),200)}},
   add(t,r){const d=this.getAll(t);r.id=this.nextId(t);r.creado=new Date().toISOString();d.push(r);this.save(t,d);return r},
   update(t,id,changes){const d=this.getAll(t);const sid=String(id);const i=d.findIndex(r=>String(r.id)===sid);if(i<0)return null;Object.assign(d[i],changes);this.save(t,d);return d[i]},
   del(t,id){const sid=String(id);const d=this.getAll(t).filter(r=>String(r.id)!==sid);this.save(t,d)},
   get(t,id){const sid=String(id);return this.getAll(t).find(r=>String(r.id)===sid)||null},
-  /* IDs secuenciales simples: max existente + 1 */
-  nextId(t){const d=this.getAll(t);let mx=0;if(Array.isArray(d))d.forEach(r=>{const v=+(r&&r.id)||0;if(v>mx)mx=v});return mx+1},
+  nextId(t){const d=this.getAll(t);if(!d.length)return 1;return Math.max(...d.map(r=>r.id))+1},
   count(t){return this.getAll(t).length}
 };
 
@@ -633,8 +538,7 @@ const SP={
   TABLES:['materiales','areas','regiones','supervisores','cuadrillas','obras','sectores',
     'proveedores','ingresos','despachos','devoluciones','traspasos','traspcontra',
     'solicitudes','usuarios','reservas','medidores','movmedidores','config',
-    'notificaciones','consultas','remitosMed','remitosDev','pendMedDespachos','tombstones'],
-  _pulledOnce:false, _tombDirty:false, _lastOk:0, _lastErr:0, _pulling:false,
+    'notificaciones','consultas','remitosMed','remitosDev','pendMedDespachos'],
 
   _initialized:false,
   async _waitMsal(maxWait){
@@ -719,12 +623,11 @@ const SP={
   },
 
   _retryCount:0,
-  async _fetch(method,url,body,_attempt,extraHeaders){
+  async _fetch(method,url,body,_attempt){
     _attempt=_attempt||1;
     const tk=await this.getToken();
     if(!tk)throw new Error('Sin token de acceso');
     const opts={method,headers:{'Authorization':'Bearer '+tk}};
-    if(extraHeaders)Object.assign(opts.headers,extraHeaders);
     if(body){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
     const r=await fetch('https://graph.microsoft.com/v1.0'+url,opts);
     if(method==='DELETE'&&r.status===204)return{};
@@ -734,13 +637,13 @@ const SP={
       console.warn('Graph 429 — retry en '+ra+'s (intento '+_attempt+')');
       diagLog('graph-429','429 en '+url+' — retry '+_attempt);
       await new Promise(ok=>setTimeout(ok,ra*1000));
-      return this._fetch(method,url,body,_attempt+1,extraHeaders);
+      return this._fetch(method,url,body,_attempt+1);
     }
     /* 5xx — un reintento después de 2s */
     if(r.status>=500&&_attempt<=2){
       console.warn('Graph '+r.status+' — retry en 2s');
       await new Promise(ok=>setTimeout(ok,2000));
-      return this._fetch(method,url,body,_attempt+1,extraHeaders);
+      return this._fetch(method,url,body,_attempt+1);
     }
     if(!r.ok){const t=await r.text();throw new Error('Graph '+r.status+': '+t)}
     return r.json();
@@ -812,29 +715,7 @@ const SP={
     }
     /* Cargar datos del ganador de cada tabla */
     const base='/sites/'+this.siteId+'/lists/'+this.listId;
-    const v2=localStorage.getItem('wms_sync_v2')==='1';
-    const changed=new Set(),needPush=new Set();
-    /* Tombstones primero, así los borrados se aplican al combinar el resto */
-    const titles=Object.keys(byTitle).sort((a,b)=>(a==='tombstones'?-1:b==='tombstones'?1:0));
-    for(const nm of titles){
-      if(v2){
-        const it=byTitle[nm].item;const td=it.fields.TableData;this._itemCache[nm]=it.id;
-        if(!td)continue;
-        let spData;try{spData=JSON.parse(td)}catch(e){continue}
-        const localRaw=localStorage.getItem('wms_'+nm);
-        let localData=null;try{localData=localRaw?JSON.parse(localRaw):null}catch(e){}
-        let merged;
-        if(localData==null)merged=spData;
-        else if(nm==='tombstones')merged=TOMB.merge(localData,spData);
-        else merged=mergeRows(nm,localData,spData,TOMB.get());
-        const mj=JSON.stringify(merged);
-        if(mj!==localRaw){localStorage.setItem('wms_'+nm,mj);changed.add(nm)}
-        if(mj!==td)needPush.add(nm);
-        if(nm==='tombstones')TOMB.syncSolDeleted();
-        loaded++;
-        continue;
-      }
-      /* ── Primera vez con sync v2 en esta PC: SharePoint manda (comportamiento anterior) ── */
+    for(const nm in byTitle){
       const it=byTitle[nm].item;
       const td=it.fields.TableData;
       if(td){
@@ -851,12 +732,6 @@ const SP={
         }catch(e){}
       }else{this._itemCache[nm]=it.id;}
     }
-    if(!v2)localStorage.setItem('wms_sync_v2','1');
-    this._lastChanged=changed;
-    this._pulledOnce=true;this._lastOk=Date.now();updateSyncStatus();
-    /* Subir lo que esta PC tiene y SharePoint no (sin pisar a nadie) */
-    needPush.forEach(t=>this._queue.add(t));
-    if(this._queue.size&&!this._syncing){const nx=[...this._queue][0];this._queue.delete(nx);this.pushTable(nx)}
     /* Limpiar duplicados en background */
     if(duplicateIds.length>0){
       diagLog('sp-pull','Limpiando '+duplicateIds.length+' filas duplicadas en SharePoint');
@@ -872,93 +747,64 @@ const SP={
   _pushRetries:{}, // tableName → contador de reintentos
   async pushTable(t){
     if(!this.ready)return;
-    /* No subir nada hasta haber bajado SharePoint al menos una vez (evita resucitar datos viejos) */
-    if(this._syncing||!this._pulledOnce){this._queue.add(t);return}
+    if(this._syncing){this._queue.add(t);return}
     this._syncing=true;
     diagLog('sp-push','Push '+t);
     try{
-      if(t!=='tombstones'&&this._tombDirty)await this._pushOne('tombstones');
-      await this._pushOne(t);
+      const data=localStorage.getItem('wms_'+t)||'[]';
+      const base='/sites/'+this.siteId+'/lists/'+this.listId;
+      if(this._itemCache[t]){
+        try{
+          await this.gPatch(base+'/items/'+this._itemCache[t]+'/fields',{TableData:data});
+        }catch(patchErr){
+          /* Si el item fue borrado (404), limpiar cache y buscar por Title */
+          if(patchErr.message&&patchErr.message.includes('404')){
+            diagLog('sp-push','Item '+this._itemCache[t]+' no existe, rebuscando '+t);
+            delete this._itemCache[t];
+            const search2=await this.gGet(base+'/items?$filter=fields/Title eq \''+t+'\'&$expand=fields&$top=1');
+            if(search2.value&&search2.value.length>0){
+              this._itemCache[t]=search2.value[0].id;
+              await this.gPatch(base+'/items/'+this._itemCache[t]+'/fields',{TableData:data});
+            }else{
+              const ni=await this.gPost(base+'/items',{fields:{Title:t,TableData:data}});
+              this._itemCache[t]=ni.id;
+            }
+          }else{throw patchErr}
+        }
+      }else{
+        /* Buscar item existente por Title antes de crear uno nuevo */
+        try{
+          const search=await this.gGet(base+'/items?$filter=fields/Title eq \''+t+'\'&$expand=fields&$top=1');
+          if(search.value&&search.value.length>0){
+            this._itemCache[t]=search.value[0].id;
+            await this.gPatch(base+'/items/'+this._itemCache[t]+'/fields',{TableData:data});
+            diagLog('sp-push','Cache miss recuperado para '+t+' (id:'+this._itemCache[t]+')');
+          }else{
+            const ni=await this.gPost(base+'/items',{fields:{Title:t,TableData:data}});
+            this._itemCache[t]=ni.id;
+          }
+        }catch(searchErr){
+          console.warn('SP search fallback para '+t+':',searchErr);
+          const ni=await this.gPost(base+'/items',{fields:{Title:t,TableData:data}});
+          this._itemCache[t]=ni.id;
+        }
+      }
       this._pushRetries[t]=0;
-      this._lastOk=Date.now();updateSyncStatus();
       diagLog('sp-push-ok','Push '+t+' OK');
     }catch(e){
       console.error('SP push '+t+':',e);
       diagLog('sp-push-err','Push '+t+' falló: '+e.message);
-      this._lastErr=Date.now();updateSyncStatus();
       const retries=(this._pushRetries[t]||0)+1;
       this._pushRetries[t]=retries;
-      if(retries<=5){
-        const delay=retries*3000;
-        setTimeout(()=>{if(this.ready){this._queue.add(t);if(!this._syncing){const nx=[...this._queue][0];this._queue.delete(nx);this.pushTable(nx)}}},delay);
-      }else{console.warn('SP push '+t+': abandonado después de 5 reintentos — se reintenta en el próximo ciclo')}
+      /* Máximo 3 reintentos con backoff creciente */
+      if(retries<=3){
+        const delay=retries*2000;
+        setTimeout(()=>{if(this.ready)this._queue.add(t);},delay);
+      }else{console.warn('SP push '+t+': abandonado después de 3 reintentos')}
     }finally{
       this._syncing=false;
       if(this._queue.size){const nx=[...this._queue][0];this._queue.delete(nx);this.pushTable(nx)}
     }
-  },
-  /* Lee la versión actual de SharePoint, la combina con la local y la sube con control de versión (ETag).
-     Si otra PC subió algo en el medio, SharePoint responde 412 y se repite el ciclo. */
-  async _pushOne(t){
-    const base='/sites/'+this.siteId+'/lists/'+this.listId;
-    if(t==='tombstones')this._tombDirty=false;
-    try{
-      for(let intento=1;intento<=5;intento++){
-        let itemId=this._itemCache[t]||null,remoteTd=null,etag=null;
-        if(itemId){
-          try{const it=await this.gGet(base+'/items/'+itemId+'?$expand=fields');remoteTd=(it.fields&&it.fields.TableData)||null;etag=it.eTag||it['@odata.etag']||null}
-          catch(e){if(String(e.message).includes('404')){delete this._itemCache[t];itemId=null}else throw e}
-        }
-        if(!itemId){
-          const sr=await this.gGet(base+"/items?$filter=fields/Title eq '"+t+"'&$expand=fields&$top=1");
-          if(sr.value&&sr.value.length){const it=sr.value[0];itemId=it.id;this._itemCache[t]=itemId;remoteTd=(it.fields&&it.fields.TableData)||null;etag=it.eTag||it['@odata.etag']||null}
-        }
-        const localRaw=localStorage.getItem('wms_'+t);
-        let localData=null;try{localData=localRaw?JSON.parse(localRaw):null}catch(e){}
-        let remoteData=null;try{remoteData=remoteTd?JSON.parse(remoteTd):null}catch(e){}
-        let data;
-        if(remoteData!=null&&localData!=null){
-          const merged=t==='tombstones'?TOMB.merge(localData,remoteData):mergeRows(t,localData,remoteData,TOMB.get());
-          data=JSON.stringify(merged);
-          if(data!==localRaw){localStorage.setItem('wms_'+t,data);if(t==='tombstones')TOMB.syncSolDeleted();(this._lastChanged=this._lastChanged||new Set()).add(t)}
-        }else if(remoteData!=null){
-          localStorage.setItem('wms_'+t,remoteTd);return;
-        }else data=localRaw||(t==='config'?'{}':'[]');
-        if(remoteTd===data)return; // SharePoint ya está igual
-        if(itemId){
-          try{await this._fetch('PATCH',base+'/items/'+itemId+'/fields',{TableData:data},1,etag?{'If-Match':etag}:null)}
-          catch(e){
-            if(String(e.message).startsWith('Graph 412')&&intento<5){diagLog('sp-push','Conflicto en '+t+' (otra PC subió antes) — recombinando');continue}
-            throw e;
-          }
-        }else{
-          const ni=await this.gPost(base+'/items',{fields:{Title:t,TableData:data}});
-          this._itemCache[t]=ni.id;
-        }
-        return;
-      }
-      throw new Error('Conflicto persistente al subir '+t);
-    }catch(e){if(t==='tombstones')this._tombDirty=true;throw e}
-  },
-
-  /* Bajar cambios de las otras PCs (cada 60 s) */
-  async pullCycle(){
-    if(!this.ready||this._pulling)return;
-    if(!navigator.onLine){updateSyncStatus();return}
-    this._pulling=true;
-    try{
-      this._lastChanged=new Set();
-      await this.pullAll();
-      const ch=this._lastChanged;
-      if(ch&&ch.size){
-        diagLog('sp-pull-ok','Cambios de otras PCs: '+[...ch].join(', '));
-        try{updateStats()}catch(e){}
-        refrescarPantallaSiSeguro(ch);
-      }
-    }catch(e){
-      console.warn('pullCycle:',e);diagLog('sp-push-err','Pull periódico falló: '+e.message);
-      this._lastErr=Date.now();updateSyncStatus();
-    }finally{this._pulling=false}
   },
 
   async pushAll(){
@@ -1031,9 +877,8 @@ async function syncSP(){
   const btn=document.getElementById('sb-sync');
   btn.textContent='⏳ Sincronizando…';btn.style.pointerEvents='none';
   try{
-    await SP.pullCycle();
     await SP.pushAll();
-    toast('✓ Sincronizado: se bajaron los cambios de las otras PCs y se subieron los de esta');
+    toast('✓ Datos sincronizados a SharePoint');
     btn.textContent='🔄 Sincronizar';
   }catch(e){
     toast('⚠ Error al sincronizar: '+e.message,'err');
@@ -1365,7 +1210,7 @@ async function syncEstadosDesdeSheet(){
     });
     /* Importar solicitudes del Sheet que no existen localmente (creadas en otra PC o perdidas) */
     const codigosLocales=new Set(locales.map(s=>s.codigo).filter(Boolean));
-    /* IDs únicos (ver DB.nextId) */
+    let _nextSolId=Math.max(0,...locales.map(s=>s.id||0))+1;
     let _importados=0;
     Object.values(sheetMap).forEach(solSheet=>{
       if(!solSheet.codigo) return;
@@ -1385,7 +1230,7 @@ async function syncEstadosDesdeSheet(){
       const esMant=solSheet.areaSolicitud==='Mantenimiento';
       console.log('[Sync] Importando '+solSheet.codigo+' ('+solSheet.estado+', area:'+solSheet.areaSolicitud+', '+dias+'d)');
       locales.push({
-        id:DB.nextId('solicitudes'),
+        id:_nextSolId++,
         codigo:solSheet.codigo,
         estado:solSheet.estado||'Pendiente',
         urgencia:solSheet.urgencia||'Normal',
@@ -1426,7 +1271,7 @@ async function syncEstadosDesdeSheet(){
     /* Re-enviar eliminaciones que el Sheet no procesó (siguen activas) */
     deleted.forEach(cod=>{
       const enSheet=sheetMap[cod];
-      if(enSheet && !['Eliminada','Entregado','Rechazada'].includes(enSheet.estado)){
+      if(enSheet && enSheet.estado!=='Eliminada'){
         console.log('[Sync] Re-enviando eliminación de '+cod+' (Sheet tiene estado: '+enSheet.estado+')');
         _sheetQueue.push({action:'eliminar_solicitud', codigo:cod});
         _sheetQueue.push({action:'update_estado', codigo:cod, estado:'Eliminada'});
@@ -1983,41 +1828,30 @@ function migratePermisos(){
     }
     localStorage.setItem('wms_mig_v24','1');
   }
-
-  /* v25: Renumerar IDs gigantes (timestamp-based) a secuenciales en maestros */
+  /* ── v25: renumerar IDs gigantes (timestamp-based) a secuenciales ── */
   if(!localStorage.getItem('wms_mig_v25')){
-    const maestros=['materiales','obras','cuadrillas','supervisores','areas','regiones','sectores','proveedores','usuarios'];
-    maestros.forEach(tabla=>{
-      const rows=DB.getAll(tabla);
-      if(!rows.length)return;
-      const hasGiant=rows.some(r=>r.id>999999);
-      if(!hasGiant)return;
-      /* Crear mapa viejo→nuevo */
+    const tablas=['materiales','obras','cuadrillas','supervisores','usuarios','despachos','solicitudes','devoluciones','traspasos','contratistas','ingresos','medidores','reservas','notificaciones'];
+    let totalFix=0;
+    tablas.forEach(t=>{
+      const data=DB.getAll(t);
+      const giants=data.filter(r=>r.id>1000000);
+      if(!giants.length)return;
+      /* Renumerar: empezar desde max id normal + 1 */
+      const normalMax=data.filter(r=>r.id<=1000000).reduce((mx,r)=>Math.max(mx,r.id),0);
+      let nextN=normalMax+1;
       const idMap={};
-      rows.sort((a,b)=>{
-        const ca=a.creado||'',cb=b.creado||'';
-        return ca<cb?-1:ca>cb?1:(a.id-b.id);
-      });
-      rows.forEach((r,i)=>{idMap[r.id]=i+1;r.id=i+1;});
-      DB.save(tabla,rows);
-      console.log('[Migración v25] Renumerados '+rows.length+' registros en '+tabla);
-
-      /* Actualizar referencias en despachos/ingresos/solicitudes si es usuarios */
-      if(tabla==='usuarios'){
-        /* Actualizar currentUser.id en notificaciones */
-        const notifs=DB.getAll('notificaciones');
-        let nc=0;
-        notifs.forEach(n=>{if(n.para&&idMap[n.para]){n.para=idMap[n.para];nc++}});
-        if(nc)DB.save('notificaciones',notifs);
-      }
-      if(tabla==='obras'){
-        /* Actualizar obraId en cuadrillas */
-        const cuads=DB.getAll('cuadrillas');
-        let cc=0;
-        cuads.forEach(c=>{if(c.obraId&&idMap[c.obraId]){c.obraId=idMap[c.obraId];cc++}});
-        if(cc)DB.save('cuadrillas',cuads);
+      giants.sort((a,b)=>a.id-b.id).forEach(g=>{idMap[g.id]=nextN;g.id=nextN;nextN++});
+      DB.save(t,data);
+      totalFix+=giants.length;
+      /* Actualizar referencias cruzadas en solicitudes (despachoId) */
+      if(t==='despachos'){
+        const sols=DB.getAll('solicitudes');
+        let solUpd=false;
+        sols.forEach(s=>{if(s.despachoId&&idMap[s.despachoId]){s.despachoId=idMap[s.despachoId];solUpd=true}});
+        if(solUpd)DB.save('solicitudes',sols);
       }
     });
+    if(totalFix)console.log('[Mig v25] Renumerados '+totalFix+' registros con IDs gigantes');
     localStorage.setItem('wms_mig_v25','1');
   }
 }
@@ -2195,50 +2029,12 @@ function buildNav(){
   nav.innerHTML=h;
 }
 
-let _curScreen='home';
-/* Re-dibuja la pantalla actual con datos nuevos de otras PCs, salvo que el usuario esté cargando algo */
-function refrescarPantallaSiSeguro(changed){
-  try{
-    if(!currentUser||!currentUser.id)return;
-    if(document.getElementById('modal-overlay').classList.contains('on'))return;
-    const ae=document.activeElement;
-    if(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName)&&(ae.value||'').length)return;
-    const area=document.getElementById('main-area');const st=area?area.scrollTop:0;
-    go(_curScreen);
-    if(area)area.scrollTop=st;
-  }catch(e){console.warn('refrescarPantalla',e)}
-}
-/* Indicador de sincronización en la barra de estado */
-function updateSyncStatus(){
-  const el=document.getElementById('sb-lastsync');if(!el)return;
-  if(typeof SP==='undefined'||!SP.ready){el.style.display='none';return}
-  el.style.display='';
-  if(!navigator.onLine){el.innerHTML='🔴 <b>Sin conexión</b> — los cambios se guardan en esta PC';el.style.color='#c0392b';return}
-  const seg=SP._lastOk?Math.round((Date.now()-SP._lastOk)/1000):null;
-  const pend=(SP._queue?SP._queue.size:0)+(SP._syncing?1:0);
-  let txt,col;
-  if(seg==null){txt='⏳ Sincronizando…';col='var(--gray)'}
-  else if(seg<120){txt='🟢 Sincronizado hace '+(seg<60?seg+' s':Math.round(seg/60)+' min');col='#25573A'}
-  else if(seg<300){txt='🟡 Última sync hace '+Math.round(seg/60)+' min';col='#b06b13'}
-  else{txt='🔴 Sin sync hace '+Math.round(seg/60)+' min';col='#c0392b'}
-  if(pend)txt+=' · subiendo '+pend;
-  el.textContent=txt+' · PC '+pcCode();el.style.color=col;
-}
-let _spPollTimer=null;
-function spStartPolling(){
-  if(_spPollTimer)clearInterval(_spPollTimer);
-  _spPollTimer=setInterval(()=>{if(SP.ready)SP.pullCycle()},60000);
-}
-setInterval(updateSyncStatus,10000);
-window.addEventListener('offline',()=>{updateSyncStatus();toast('⚠ Sin conexión a internet — los cambios se guardan en esta PC y se suben al volver','err')});
-window.addEventListener('online',()=>{updateSyncStatus();toast('✓ Conexión recuperada — sincronizando…');if(SP.ready)SP.pullCycle()});
 function go(id,el){
   // check permission (home always allowed)
   if(id!=='home'&&id!=='stormon'&&currentUser.permisos&&!currentUser.permisos.includes(id)){
     toast('No tenés permiso para acceder a esta sección','err');return;
   }
   // render screen
-  _curScreen=id;
   const area=document.getElementById('main-area');
   const renderer=SCREENS[id];
   if(renderer) area.innerHTML=renderer();
@@ -3483,7 +3279,7 @@ function viewReserva(id){
     const color=restante<=0?'#0a9b5e':yaDesp>0?'#e68a00':'var(--ink)';
     return `<tr><td><code>${it.matricula}</code></td><td>${it.descripcion}</td><td style="text-align:right"><b>${fmtNum(it.cantidad)}</b></td><td style="text-align:right">${fmtNum(yaDesp)}</td><td style="text-align:right;color:${color};font-weight:700">${fmtNum(restante)}</td><td style="width:90px"><div style="display:flex;align-items:center;gap:4px"><div style="flex:1;height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden"><div style="width:${Math.min(pct,100)}%;height:100%;background:${pctColor};border-radius:3px"></div></div><span style="font-size:10px;color:${pctColor};font-weight:600;white-space:nowrap">${pct}%</span></div></td></tr>`;
   }).join('');
-  openModal(`<h3 style="margin-bottom:10px">📋 Reserva #${fmtId(r.id)}</h3>
+  openModal(`<h3 style="margin-bottom:10px">📋 Reserva #${r.id}</h3>
     <div class="fgrid"><div class="field"><label>Fecha</label><div>${fmtDate(r.fecha)}</div></div><div class="field"><label>Obra</label><div><b>${r.obra}</b></div></div>${r.nroReserva?`<div class="field"><label>N° Reserva / Pedido</label><div><b>${r.nroReserva}</b></div></div>`:''}</div>
     ${r.obs?'<p style="font-size:12px;color:var(--gray)">Obs: '+r.obs+'</p>':''}
     <div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="margin-top:10px;width:100%;font-size:12px"><thead><tr><th style="white-space:nowrap">Matrícula</th><th>Descripción</th><th style="white-space:nowrap">Reservado</th><th style="white-space:nowrap">Despachado</th><th style="white-space:nowrap">Pendiente</th><th style="white-space:nowrap;width:80px">Avance</th></tr></thead><tbody>${tbody}</tbody></table></div>
@@ -3496,7 +3292,7 @@ function editReserva(id){
   const r=DB.getAll('reservas').find(x=>x.id==id);if(!r){toast('Reserva no encontrada','err');return}
   editingReservaId=id;
   resItems=(r.items||[]).map(it=>({...it}));
-  openModal(`<h3>✏️ Editar reserva #${fmtId(r.id)}</h3>
+  openModal(`<h3>✏️ Editar reserva #${r.id}</h3>
     <div class="fgrid">
       <div class="field"><label>Fecha</label><input type="date" id="res-fecha" value="${r.fecha||today()}"></div>
       <div class="field" style="position:relative"><label>Obra</label><input id="res-obra" autocomplete="off" value="${r.obra||''}" placeholder="Escribí el nombre de la obra..." oninput="resObraSearch(this)" onkeydown="resObraKey(event)"><div id="res-obra-list" style="position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:0 0 6px 6px;max-height:160px;overflow-y:auto;z-index:99;display:none;box-shadow:0 4px 12px rgba(0,0,0,.12)"></div></div>
@@ -4017,8 +3813,10 @@ function _saveDespacho(){
     });
     if(errores.length){toast('🚫 No se puede despachar:\n'+errores.join('\n'),'err');return}
   }
-  const _despR=DB.getAll('despachos');
-  const remito=nextDocNum('remitoSeq','R-',7,n=>_despR.some(d=>d.remito===n));
+  const cfg=DB.getAll('config');
+  let seq=(cfg.remitoSeq||0)+1;
+  const remito='R-'+String(seq).padStart(7,'0');
+  DB.save('config',{...cfg,remitoSeq:seq});
   const mat=DB.getAll('materiales');
   const items=validItems.map(it=>{
     const m=mat.find(x=>x.matricula===it.matricula);
@@ -4151,7 +3949,7 @@ SCREENS.devoluciones=()=>{
       <div style="display:flex"><div style="width:5px;background:${borderColor}"></div><div style="flex:1">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#f7f9fb;border-bottom:1px solid var(--line)">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-family:Consolas,monospace;font-weight:700;color:var(--edenor);font-size:13px">#${fmtId(r.id)}</span>
+          <span style="font-family:Consolas,monospace;font-weight:700;color:var(--edenor);font-size:13px">#${r.id}</span>
           <span style="font-size:12px;color:var(--gray)">📅 ${fmtDate(r.fecha)}</span>
           ${r.obra?`<span style="font-size:12px">🏗️ ${r.obra}</span>`:''}
           ${r.area?`<span style="font-size:10px;background:#eef1f4;padding:2px 8px;border-radius:8px;color:var(--steel);font-weight:600">${r.area}</span>`:''}
@@ -4707,8 +4505,16 @@ function renderTcItemsList(){
   </div>`).join('');
 }
 function _nextRemitoTC(){
+  const cfgRaw=localStorage.getItem('wms_config');
+  const cfg=cfgRaw?JSON.parse(cfgRaw):{remitoSeq:0,solSeq:0};
+  let seq=(cfg.remitoTcSeq||0)+1;
+  let remito='TC-'+String(seq).padStart(5,'0');
   const all=DB.getAll('traspcontra');
-  return nextDocNum('remitoTcSeq','TC-',5,n=>all.some(r=>r.remito===n));
+  let intentos=0;
+  while(all.find(r=>r.remito===remito)&&intentos<10){seq++;remito='TC-'+String(seq).padStart(5,'0');intentos++}
+  cfg.remitoTcSeq=seq;
+  localStorage.setItem('wms_config',JSON.stringify(cfg));
+  return remito;
 }
 function saveTraspContra(){
   const validItems=tcItems.filter(it=>it.matricula&&it.cantidad>0);
@@ -4938,8 +4744,8 @@ function supOpts(){
   if(!def&&!sups.includes(me)&&currentUser.rol==='sup')sups.unshift(me),def=me;
   return sups.map(n=>`<option${n===def?' selected':''}>${n}</option>`).join('');
 }
-function nowLocal(){const d=new Date();const p=n=>String(n).padStart(2,'0');const off=-d.getTimezoneOffset(),oh=Math.floor(Math.abs(off)/60),om=Math.abs(off)%60,sign=off>=0?'+':'-';return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+sign+p(oh)+':'+p(om)}
-function fmtFechaHora(iso){if(!iso)return'—';iso=normalizeFecha(iso);/* Si tiene T, parsear como Date para obtener hora local siempre */if(iso.length>10&&iso.includes('T')){const dt=new Date(iso);if(!isNaN(dt)){const dd=String(dt.getDate()).padStart(2,'0'),mm=String(dt.getMonth()+1).padStart(2,'0'),yyyy=dt.getFullYear(),hh=String(dt.getHours()).padStart(2,'0'),mi=String(dt.getMinutes()).padStart(2,'0');return dd+'/'+mm+'/'+yyyy+' · '+hh+':'+mi+' hs'}}const d=iso.slice(0,10),t=iso.length>10?iso.slice(11,16):'';return fmtDate(d)+(t?' · '+t+' hs':'')}
+function nowLocal(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
+function fmtFechaHora(iso){if(!iso)return'—';iso=normalizeFecha(iso);const d=iso.slice(0,10),t=iso.length>10?iso.slice(11,16):'';return fmtDate(d)+(t?' · '+t+' hs':'')}
 function stockMap(){
   /* Usa _calcStockActual para evitar duplicar lógica de stock */
   return _calcStockActual();
@@ -5329,8 +5135,16 @@ function validarReservaSolicitud(s){
 }
 function generarRemitoEntrega(s){
   /* Re-leer config fresco para evitar race condition entre tabs/llamadas simultáneas */
+  const cfgRaw=localStorage.getItem('wms_config');
+  const cfg=cfgRaw?JSON.parse(cfgRaw):{remitoSeq:0,solSeq:0};
+  let seq=(cfg.remitoSeq||0)+1;
+  let remito='R-'+String(seq).padStart(7,'0');
+  /* Verificar que no exista otro despacho con este remito (anti-duplicado) */
   const despAll=DB.getAll('despachos');
-  const remito=nextDocNum('remitoSeq','R-',7,n=>despAll.some(d=>d.remito===n));
+  let intentos=0;
+  while(despAll.find(d=>d.remito===remito)&&intentos<10){seq++;remito='R-'+String(seq).padStart(7,'0');intentos++}
+  cfg.remitoSeq=seq;
+  localStorage.setItem('wms_config',JSON.stringify(cfg));
   const o=DB.getAll('obras').find(x=>x.nombre===s.obra)||{};
   const items=(s.items||[]).filter(it=>(it.cantEntregada??it.cantidad)>0).map(it=>({matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantEntregada??it.cantidad,unidad:it.unidad||'Unidad',nBobina:it.nBobina,nEdenor:it.nEdenor}));
   const desp=DB.add('despachos',{fecha:today(),fechaHora:nowLocal(),obra:s.obra,area:o.area||s.areaSolicitud||'',region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito,items,solicitud:s.codigo});
@@ -5491,7 +5305,7 @@ SCREENS.solicitudes=()=>{
   function solBuildMedCard_pend(p){
     const canDel=isAdminLevel();
     return `<div class="solcard" onclick="msAbrirFirmaPend(${p.id})" title="Firmar y generar remito" style="border-left:4px solid var(--accent);cursor:pointer">
-      <div class="sc-top"><span class="sc-id">📦 Pendiente #${fmtId(p.id)}</span><span class="sc-urg media">Pendiente</span></div>
+      <div class="sc-top"><span class="sc-id">📦 Pendiente #${p.id}</span><span class="sc-urg media">Pendiente</span></div>
       <div class="sc-obra">${p.descripcion||'Medidores'} — Mat. ${p.matricula}</div>
       <div class="sc-who">
         <div>👷 <span>Cuadrilla:</span> <b>${p.cuadrilla||'—'}</b></div>
@@ -5876,9 +5690,10 @@ function _sendSolicitud(){
   /* Validar supervisor */
   const supVal=document.getElementById('ns-sup').value;
   if(!supVal.trim()){toast('Falta el supervisor','err');return}
-  const _solsAll=DB.getAll('solicitudes');
-  const _solCod=nextDocNum('solSeq','SOL-',4,n=>_solsAll.some(x=>x.codigo===n));
-  const solData={codigo:_solCod,estado:(esDime||isMant)?EST_APROB:'Pendiente',urgencia:selectedUrg,obra:obraText,areaSolicitud:areaSolicitud,cuadrilla:cuadText,supervisor:document.getElementById('ns-sup').value,pidioUsuario:currentUser.nombre,fecha:nowLocal(),items:items,obs:document.getElementById('ns-obs').value,esDime:!!esDime,esMant:!!isMant};
+  const cfg=DB.getAll('config');
+  let seq=(cfg.solSeq||0)+1;
+  DB.save('config',{...cfg,solSeq:seq});
+  const solData={codigo:'SOL-'+String(seq).padStart(4,'0'),estado:(esDime||isMant)?EST_APROB:'Pendiente',urgencia:selectedUrg,obra:obraText,areaSolicitud:areaSolicitud,cuadrilla:cuadText,supervisor:document.getElementById('ns-sup').value,pidioUsuario:currentUser.nombre,fecha:nowLocal(),items:items,obs:document.getElementById('ns-obs').value,esDime:!!esDime,esMant:!!isMant};
   if(isSpecial){
     const solSel=document.getElementById('ns-solicitante');
     const solCId=solSel?parseInt(solSel.value):0;
@@ -6573,7 +6388,8 @@ function msFinalizarDespacho(firmaData,nombre,dni){
   const movs=DB.getAll('movmedidores');
   const hoy=today();
   // Generar N° de remito
-  const remito=nextDocNum('remitoSeq','RM-',7);
+  const cfg=DB.getAll('config');const seq=(cfg.remitoSeq||0)+1;const remito='RM-'+String(seq).padStart(7,'0');
+  DB.save('config',{...cfg,remitoSeq:seq});
   p.series.forEach(it=>{
     const med=meds.find(m=>m.serie===it.serie);
     if(med){med.estado='Entregado';med.cuadrilla=p.cuadrilla;med.fechaSalida=hoy}
@@ -6757,7 +6573,8 @@ function mdFinalizarDevol(firmaData,nombre,dni){
   const movs=DB.getAll('movmedidores');
   const hoy=today();
   // Generar N° de remito
-  const remito=nextDocNum('remitoSeq','RD-',7);
+  const cfg=DB.getAll('config');const seq=(cfg.remitoSeq||0)+1;const remito='RD-'+String(seq).padStart(7,'0');
+  DB.save('config',{...cfg,remitoSeq:seq});
   mdItems.forEach(it=>{
     const med=meds.find(m=>m.serie===it.serie);
     const cuadAnterior=med?med.cuadrilla:'';
@@ -7419,8 +7236,11 @@ function repararDespachosOyD(){
     const items=(s.items||[]).filter(it=>(it.cantEntregada??it.cantidad)>0).map(it=>({matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantEntregada??it.cantidad,unidad:it.unidad||'Unidad',nBobina:it.nBobina,nEdenor:it.nEdenor}));
     if(!items.length)return;
     /* Usar localStorage directo para evitar race condition en loop */
-    const despAllR=DB.getAll('despachos');
-    const remitoR=nextDocNum('remitoSeq','R-',7,n=>despAllR.some(d=>d.remito===n));
+    const cfgR=JSON.parse(localStorage.getItem('wms_config')||'{}');
+    let seqR=(cfgR.remitoSeq||0)+1;let remitoR='R-'+String(seqR).padStart(7,'0');
+    const despAllR=DB.getAll('despachos');let inR=0;
+    while(despAllR.find(d=>d.remito===remitoR)&&inR<10){seqR++;remitoR='R-'+String(seqR).padStart(7,'0');inR++}
+    cfgR.remitoSeq=seqR;localStorage.setItem('wms_config',JSON.stringify(cfgR));
     const desp=DB.add('despachos',{fecha:s.fechaEntrega||s.fecha||today(),fechaHora:s.fechaEntrega||nowLocal(),obra:s.obra||'',area:o.area||s.areaSolicitud||'',region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito:remitoR,items,solicitud:s.codigo,reparado:true});
     DB.update('solicitudes',s.id,{despachoId:desp.id,remito:s.remito||remitoR,_reparada:true});
     reparadas++;
@@ -7477,7 +7297,10 @@ function repararDespachosOyD(){
     if(despExist.find(d=>d.solicitud===h.codigo))return; // ya existe
     const obraActual=resolverObra(h.obra);
     const o=obras.find(x=>x.nombre===obraActual)||{};
-    const remitoH=nextDocNum('remitoSeq','R-',7,n=>despExist.some(d=>d.remito===n));
+    const cfgH=JSON.parse(localStorage.getItem('wms_config')||'{}');
+    let seqH=(cfgH.remitoSeq||0)+1;let remitoH='R-'+String(seqH).padStart(7,'0');
+    let inH=0;while(despExist.find(d=>d.remito===remitoH)&&inH<10){seqH++;remitoH='R-'+String(seqH).padStart(7,'0');inH++}
+    cfgH.remitoSeq=seqH;localStorage.setItem('wms_config',JSON.stringify(cfgH));
     DB.add('despachos',{fecha:h.fecha,fechaHora:h.fecha+'T08:00:00',obra:obraActual,area:h.area,region:o.region||'',cuadrilla:h.cuadrilla,supervisor:h.supervisor,remito:remitoH,items:h.items,solicitud:h.codigo,reparado:true});
     reparadas++;
   });
@@ -7506,7 +7329,7 @@ function limpiarEntregadosAyer(){
   });
   if(borrados)console.log('[WMS] Limpieza automática: '+borrados+' solicitud(es) entregada(s) de días anteriores eliminada(s)');
   /* Purgar wms_sol_deleted: mantener máximo 200 entradas más recientes */
-  try{const del=JSON.parse(localStorage.getItem('wms_sol_deleted')||'[]');if(del.length>3000){localStorage.setItem('wms_sol_deleted',JSON.stringify(del.slice(-3000)))}}catch(e){}
+  try{const del=JSON.parse(localStorage.getItem('wms_sol_deleted')||'[]');if(del.length>200){localStorage.setItem('wms_sol_deleted',JSON.stringify(del.slice(-200)))}}catch(e){}
 }
 function loginAs(nombre,rol,permisos){
   // If no permisos provided (legacy), derive from role
@@ -7553,7 +7376,6 @@ function loginAs(nombre,rol,permisos){
   limpiarEntregadosAyer();
   // Iniciar polling global de solicitudes cada 60 seg
   solStartPolling();
-  spStartPolling();updateSyncStatus();
   go(rol==='sup'&&can('missol')?'missol':'home');
 }
 function applyPermisos(){
