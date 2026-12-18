@@ -1855,43 +1855,53 @@ function migratePermisos(){
     localStorage.setItem('wms_mig_v25','1');
   }
 
-  /* ── Migración v26b: Limpiar despachos duplicados (sufijos + ítems internos) ── */
-  if(!localStorage.getItem('wms_mig_v26b')){
+  /* ── Migración v26c: Limpiar despachos duplicados por solicitud ── */
+  if(!localStorage.getItem('wms_mig_v26c')){
     let desp=DB.getAll('despachos');
     const antes=desp.length;
-    /* Paso 1: eliminar despachos con sufijo -XX donde existe el remito base */
-    desp=desp.filter(d=>{
-      if(!d.remito)return true;
-      const m=d.remito.match(/-([A-Z]{2,})$/);
-      if(!m)return true;
-      const base=d.remito.replace(/-[A-Z]{2,}$/,'');
-      return !desp.some(x=>x.remito===base);
+    /* Paso 1: agrupar por solicitud y conservar solo un remito por solicitud */
+    const porSol={};
+    desp.forEach(d=>{
+      const sol=d.solicitudId||d.solicitud||'';
+      if(!sol)return;
+      if(!porSol[sol])porSol[sol]=[];
+      porSol[sol].push(d);
     });
-    /* Paso 2: dentro del mismo remito, eliminar ítems con matrícula repetida */
-    const porRemito={};
-    desp.forEach(d=>{if(d.remito){if(!porRemito[d.remito])porRemito[d.remito]=[];porRemito[d.remito].push(d)}});
     const idsElim=new Set();
-    Object.values(porRemito).forEach(items=>{
+    Object.values(porSol).forEach(items=>{
+      const remitos=[...new Set(items.map(d=>d.remito).filter(Boolean))];
+      if(remitos.length<=1)return;
+      /* preferir remito sin sufijo -XX */
+      const sinSuf=remitos.find(r=>!/-[A-Z]{2,}$/.test(r));
+      const mantener=sinSuf||remitos[0];
+      items.forEach(d=>{if(d.remito&&d.remito!==mantener)idsElim.add(d.id)});
+    });
+    if(idsElim.size>0)desp=desp.filter(d=>!idsElim.has(d.id));
+    /* Paso 2: dentro del mismo remito, deduplicar ítems por matrícula */
+    const porRem={};
+    desp.forEach(d=>{if(d.remito){if(!porRem[d.remito])porRem[d.remito]=[];porRem[d.remito].push(d)}});
+    const idsElim2=new Set();
+    Object.values(porRem).forEach(items=>{
       if(items.length<=1)return;
       const visto={};
       items.forEach(d=>{
         const mat=String(d.matricula||d.material||'');
         if(!mat)return;
         if(visto[mat]){
-          const prevC=Number(visto[mat].cantidad||visto[mat].cant||0);
-          const currC=Number(d.cantidad||d.cant||0);
-          if(currC>prevC){idsElim.add(visto[mat].id);visto[mat]=d}
-          else{idsElim.add(d.id)}
+          const pC=Number(visto[mat].cantidad||visto[mat].cant||0);
+          const cC=Number(d.cantidad||d.cant||0);
+          if(cC>pC){idsElim2.add(visto[mat].id);visto[mat]=d}
+          else{idsElim2.add(d.id)}
         }else{visto[mat]=d}
       });
     });
-    if(idsElim.size>0)desp=desp.filter(d=>!idsElim.has(d.id));
+    if(idsElim2.size>0)desp=desp.filter(d=>!idsElim2.has(d.id));
     const borrados=antes-desp.length;
     if(borrados>0){
       DB.save('despachos',desp);
       console.log('[Mig v26] Eliminados '+borrados+' despachos/ítems duplicados');
     }
-    localStorage.setItem('wms_mig_v26b','1');
+    localStorage.setItem('wms_mig_v26c','1');
   }
 }
 
