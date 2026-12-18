@@ -1901,7 +1901,57 @@ function migratePermisos(){
       DB.save('despachos',desp);
       console.log('[Mig v26] Eliminados '+borrados+' despachos/ítems duplicados');
     }
+    /* Paso 3: Quitar sufijos -XX de remitos existentes */
+    let sufFix=0;
+    const remitosUsados=new Set(desp.map(d=>d.remito).filter(Boolean));
+    desp.forEach(d=>{
+      if(!d.remito)return;
+      const m=d.remito.match(/^(.+)-[A-Z]{2,}$/);
+      if(!m)return;
+      let nuevoRem=m[1];
+      /* Si el remito base ya existe en otro despacho, agregar sufijo numérico */
+      if(remitosUsados.has(nuevoRem)){
+        let n=2;
+        while(remitosUsados.has(nuevoRem+'-'+n))n++;
+        nuevoRem=nuevoRem+'-'+n;
+      }
+      remitosUsados.delete(d.remito);
+      remitosUsados.add(nuevoRem);
+      d.remito=nuevoRem;
+      sufFix++;
+    });
+    if(sufFix>0){
+      DB.save('despachos',desp);
+      console.log('[Mig v26] Quitados sufijos de '+sufFix+' remitos');
+    }
     localStorage.setItem('wms_mig_v26c','1');
+  }
+
+  /* ── Migración v27: Quitar sufijos -XX de remitos (para PCs que ya corrieron v26c) ── */
+  if(!localStorage.getItem('wms_mig_v27')){
+    let desp=DB.getAll('despachos');
+    let sufFix2=0;
+    const remUsados=new Set(desp.map(d=>d.remito).filter(Boolean));
+    desp.forEach(d=>{
+      if(!d.remito)return;
+      const m=d.remito.match(/^(.+)-[A-Z]{2,}$/);
+      if(!m)return;
+      let nuevoRem=m[1];
+      if(remUsados.has(nuevoRem)){
+        let n=2;
+        while(remUsados.has(nuevoRem+'-'+n))n++;
+        nuevoRem=nuevoRem+'-'+n;
+      }
+      remUsados.delete(d.remito);
+      remUsados.add(nuevoRem);
+      d.remito=nuevoRem;
+      sufFix2++;
+    });
+    if(sufFix2>0){
+      DB.save('despachos',desp);
+      console.log('[Mig v27] Quitados sufijos de '+sufFix2+' remitos');
+    }
+    localStorage.setItem('wms_mig_v27','1');
   }
 }
 
