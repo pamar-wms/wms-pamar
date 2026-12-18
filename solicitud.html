@@ -395,6 +395,7 @@ function nsCantEnter(){
   if(!mat || cant <= 0){ toast('Matrícula y cantidad requeridas','err'); return; }
   const desc = matLookup(mat);
   if(!desc){ toast('Matrícula no encontrada','err'); mi.select(); return; }
+  if(nsItems.find(it=>String(it.matricula)===String(mat))){toast('⚠️ La matrícula '+mat+' ya está en la lista','err');mi.select();return}
   const m = MATERIALES.find(x => String(x.matricula) === String(mat));
   nsItems.push({matricula:mat, descripcion:desc, cantidad:cant, unidad:m&&m.unidad==='Metro'?'m':'u'});
   mi.value = ''; ci.value = '';
