@@ -6021,7 +6021,7 @@ function exportMovObra(){
   const obra=document.getElementById('mo-obra').value;
   const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const hdr=['Tipo','Remito','Fecha','Matrícula','Descripción','Cantidad','Unidad','Cuadrilla','Supervisor'].map(esc).join(';');
-  const body=moRows.map(r=>[r.tipo,r.remito,r.fecha,r.matricula,r.descripcion,r.cantidad,r.unidad,r.cuadrilla,r.supervisor].map(esc).join(';')).join('\r\n');
+  const body=moRows.map(r=>[r.tipo,r.remito,_csvFecha(r.fecha),r.matricula,r.descripcion,r.cantidad,r.unidad,r.cuadrilla,r.supervisor].map(esc).join(';')).join('\r\n');
   const blob=new Blob(['﻿'+hdr+'\r\n'+body],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`movimientos_${obra.replace(/\s+/g,'_')}_${today()}.csv`;a.click();
   toast('Excel exportado');
@@ -6062,13 +6062,14 @@ SCREENS.extraccion=()=>{
   </div>`;
 };
 function _csvEsc(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function _csvFecha(f){if(!f)return'';if(/T/.test(f)){const d=new Date(f);if(!isNaN(d))return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}return f}
 function _buildIngresosCSV(){
   const rows=DB.getAll('ingresos');if(!rows.length)return null;
   const hdr=['ID','Fecha','Proveedor','Remito','Matrícula','Descripción','Cantidad','Sector'].map(_csvEsc).join(';');
   const lines=[];
   rows.forEach(r=>{
     const items=r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,sector:r.sector}];
-    items.forEach(it=>{lines.push([r.id,r.fecha,r.proveedor,r.remitoOrigen,it.matricula,it.descripcion,it.cantidad,it.sector||''].map(_csvEsc).join(';'))});
+    items.forEach(it=>{lines.push([r.id,_csvFecha(r.fecha),r.proveedor,r.remitoOrigen,it.matricula,it.descripcion,it.cantidad,it.sector||''].map(_csvEsc).join(';'))});
   });
   return '﻿'+hdr+'\r\n'+lines.join('\r\n');
 }
@@ -6077,7 +6078,7 @@ function _buildDespachosCSV(){
   const hdr=['Remito','Fecha','Obra','Área','Región','PEP','Grafo','Cuadrilla','Supervisor','Matrícula','Descripción','Cantidad','Unidad'].map(_csvEsc).join(';');
   const lines=[];
   rows.forEach(d=>{
-    (d.items||[]).forEach(it=>{lines.push([d.remito,d.fecha,d.obra,d.area,d.region,d.pep||'',d.grafo||'',d.cuadrilla,d.supervisor,it.matricula,it.descripcion,it.cantidad,it.unidad||''].map(_csvEsc).join(';'))});
+    (d.items||[]).forEach(it=>{lines.push([d.remito,_csvFecha(d.fecha),d.obra,d.area,d.region,d.pep||'',d.grafo||'',d.cuadrilla,d.supervisor,it.matricula,it.descripcion,it.cantidad,it.unidad||''].map(_csvEsc).join(';'))});
   });
   return '﻿'+hdr+'\r\n'+lines.join('\r\n');
 }
@@ -6087,14 +6088,14 @@ function _buildDevolucionesCSV(){
   const lines=[];
   rows.forEach(r=>{
     const items=r.items||[{matricula:r.matricula,descripcion:r.descripcion,cantidad:r.cantidad,estado:r.estado}];
-    items.forEach(it=>{lines.push([r.id,r.fecha,r.obra||'',r.cuadrilla||'',it.matricula,it.descripcion||'',it.cantidad,it.estado||'',r.obs||''].map(_csvEsc).join(';'))});
+    items.forEach(it=>{lines.push([r.id,_csvFecha(r.fecha),r.obra||'',r.cuadrilla||'',it.matricula,it.descripcion||'',it.cantidad,it.estado||'',r.obs||''].map(_csvEsc).join(';'))});
   });
   return '﻿'+hdr+'\r\n'+lines.join('\r\n');
 }
 function _buildTraspContraCSV(){
   const rows=DB.getAll('traspcontra');if(!rows.length)return null;
   const hdr=['ID','Fecha','Contratista','Matrícula','Descripción','Cantidad','N° Pedido','Remito','Observaciones'].map(_csvEsc).join(';');
-  const lines=rows.map(r=>[r.id,r.fecha,r.contratista||'',r.matricula,r.descripcion||'',r.cantidad,r.nroPedido||'',r.remito||'',r.obs||''].map(_csvEsc).join(';'));
+  const lines=rows.map(r=>[r.id,_csvFecha(r.fecha),r.contratista||'',r.matricula,r.descripcion||'',r.cantidad,r.nroPedido||'',r.remito||'',r.obs||''].map(_csvEsc).join(';'));
   return '﻿'+hdr+'\r\n'+lines.join('\r\n');
 }
 function _downloadCSV(csv,nombre){
