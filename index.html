@@ -1120,7 +1120,7 @@ function syncEliminarSheet(codigo){
 
 // Función interna que hace la exportación real (sin UI)
 async function _doExportMaestros(){
-  const obras=DB.getAll('obras').filter(o=>o.estado==='Activa').map(o=>`${o.id} · ${o.nombre}`);
+  const obras=DB.getAll('obras').filter(o=>o.estado==='Activa').map(o=>o.nombre);
   const cuadrillas=DB.getAll('cuadrillas').map(c=>cuaNombreCompleto(c));
   const supervisores=DB.getAll('supervisores').map(s=>supNombreCompleto(s));
   const materiales=DB.getAll('materiales').map(m=>({matricula:m.matricula,descripcion:m.descripcion,unidad:m.unidad||''}));
@@ -5718,7 +5718,7 @@ SCREENS.missol=()=>{
 // ─── NUEVA SOLICITUD (vista supervisor) ──
 SCREENS.nuevasol=()=>{
   nsItems=[];
-  const obras=DB.getAll('obras').filter(o=>o.estado==='Activa').map(o=>`${o.id} · ${o.nombre}`);
+  const obras=DB.getAll('obras').filter(o=>o.estado==='Activa').map(o=>o.nombre);
   const cuads=DB.getAll('cuadrillas').map(c=>cuaNombreCompleto(c));
   const isWeb=(currentUser.vistaApp==='web');
   const formBody=`
@@ -5869,7 +5869,7 @@ function _sendSolicitud(){
   const esDime=areaSolicitud==='Dime Mide';
   const isMant=areaSolicitud==='Mantenimiento';
   const isSpecial=esDime||isMant;
-  const obraText=esDime?'':(document.getElementById('ns-obra').value.split(' · ')[1]||document.getElementById('ns-obra').value);
+  const obraText=esDime?'':document.getElementById('ns-obra').value;
   /* Validar obra obligatoria para OyD */
   if(!isSpecial&&!obraText.trim()){toast('Seleccioná una obra antes de enviar','err');return}
   const cuadText=isSpecial?'':document.getElementById('ns-cuad').value;
