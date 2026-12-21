@@ -3709,9 +3709,14 @@ function confirmImportIngreso(){
 }
 
 // ─── DESPACHOS ───────────────────────────
+let _despAreaFiltro='';
 SCREENS.despachos=()=>{
-  const rows=DB.getAll('despachos').sort((a,b)=>(normalizeFecha(b.fecha)||'').localeCompare(normalizeFecha(a.fecha)||''));
+  const allRows=DB.getAll('despachos').sort((a,b)=>(normalizeFecha(b.fecha)||'').localeCompare(normalizeFecha(a.fecha)||''));
+  const rows=_despAreaFiltro?allRows.filter(r=>(r.area||'')=== _despAreaFiltro):allRows;
   const editable=canEditOps();
+  const cntOyD=allRows.filter(r=>r.area==='Obra y Distribución').length;
+  const cntMant=allRows.filter(r=>r.area==='Mantenimiento').length;
+  const cntDime=allRows.filter(r=>r.area==='Dime Mide').length;
   let tbody='';
   rows.forEach(r=>{
     const items=r.items||[{matricula:r.matricula||'—',descripcion:r.descripcion||'',cantidad:r.cantidad||0}];
@@ -3728,9 +3733,24 @@ SCREENS.despachos=()=>{
       </tr>`;
     });
   });
+  const fb=(val,label,cnt,ico)=>{
+    const act=_despAreaFiltro===val;
+    return `<button class="btn ${act?'primary':'ghost'}" onclick="_despAreaFiltro=${act?"''":"'"+val+"'"};showScreen('despachos')" style="font-size:12px;padding:6px 14px;display:flex;align-items:center;gap:5px">
+      ${ico} ${label} <span style="background:${act?'rgba(255,255,255,.25)':'var(--line)'};padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${cnt}</span>
+    </button>`;
+  };
   return `<div class="screen on" style="display:block">
     <div class="shead"><div class="sicon">🚚</div><div><h1>Despachos a Obra</h1><p>Al confirmar se descuenta stock y se genera el remito</p></div></div>
-    <div class="toolbar"><button class="btn primary" onclick="addDespacho()">＋ Nuevo despacho</button></div>
+    <div class="toolbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" onclick="addDespacho()">＋ Nuevo despacho</button>
+      <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn ${!_despAreaFiltro?'primary':'ghost'}" onclick="_despAreaFiltro='';showScreen('despachos')" style="font-size:12px;padding:6px 14px">📋 Todos <span style="background:${!_despAreaFiltro?'rgba(255,255,255,.25)':'var(--line)'};padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${allRows.length}</span></button>
+        ${fb('Obra y Distribución','OyD',cntOyD,'⚡')}
+        ${fb('Mantenimiento','Mant.',cntMant,'🔧')}
+        ${fb('Dime Mide','Dime',cntDime,'📏')}
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--gray);margin:8px 0 4px">${rows.length} despachos${_despAreaFiltro?' — filtro: '+_despAreaFiltro:''}</div>
     <div class="tablewrap"><table>
       <thead><tr><th>Remito</th><th>Fecha</th><th>Obra</th><th>Área</th><th>Región</th><th>Cuadrilla</th><th>Usr. Edenor</th><th>Supervisor</th><th>Matrícula</th><th>Descripción</th><th>Cant.</th><th>Doc / Reserva</th><th>Acc.</th></tr></thead>
       <tbody>${tbody||'<tr><td colspan="13" class="empty">Sin registros</td></tr>'}</tbody>
