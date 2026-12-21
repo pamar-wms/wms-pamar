@@ -361,6 +361,9 @@
   .urgency label.sel{border-color:var(--edenor);background:var(--edenor-lt);color:var(--edenor)}
 
   /* Consulta personalizada */
+  .mc-stat{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 16px;min-width:90px;flex:1;box-shadow:var(--shadow)}
+  .mc-stat-n{font-size:22px;font-weight:800;color:var(--ink)}
+  .mc-stat-l{font-size:10.5px;color:var(--gray);text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
   .qb{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow)}
   .qb h4{font-size:12.5px;color:var(--steel);margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--edenor-lt);display:flex;align-items:center;gap:7px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
   .filter-row{display:grid;grid-template-columns:150px 130px 1fr 32px;gap:8px;margin-bottom:6px;align-items:center}
@@ -6789,29 +6792,66 @@ SCREENS.medconsulta=()=>{
   const meds=DB.getAll('medidores');
   const movs=DB.getAll('movmedidores');
   const cuadsDime=DB.getAll('cuadrillas').filter(c=>c.area==='Dime Mide');
+  setTimeout(()=>mcTipoCambio(),0);
   return `<div class="screen on" style="display:block">
     <div class="shead"><div class="sicon">🔍</div><div><h1>Consulta de Medidores</h1><p>Buscar por serie, matrícula, cuadrilla o estado</p></div></div>
-    <div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;box-shadow:var(--shadow)">
-      <div class="fgrid">
-        <div class="field"><label>N° Serie</label><input id="mc-serie" placeholder="Buscar serie…"></div>
-        <div class="field"><label>Matrícula</label><input id="mc-mat" placeholder="Buscar matrícula…"></div>
-        <div class="field"><label>Estado</label><select id="mc-estado"><option value="">Todos</option>${MED_ESTADOS.map(e=>`<option>${e}</option>`).join('')}</select></div>
-        <div class="field"><label>Cuadrilla</label><select id="mc-cuad"><option value="">Todas</option>${cuadsDime.map(c=>`<option>${c.legajo} — ${c.apellido} ${c.nombre}</option>`).join('')}</select></div>
-        <div class="field"><label>Fecha desde</label><input type="date" id="mc-fd"></div>
-        <div class="field"><label>Fecha hasta</label><input type="date" id="mc-fh"></div>
-        <div class="field"><label>Tipo de consulta</label><select id="mc-tipo"><option value="inv">Inventario actual</option><option value="mov">Movimientos</option><option value="cuad">Saldo por cuadrilla</option></select></div>
-      </div>
-      <div style="margin-top:14px;display:flex;gap:8px">
-        <button class="btn primary" onclick="mcEjecutar()">🔎 Consultar</button>
-        <button class="btn ghost" onclick="mcExport()">📥 Exportar Excel</button>
+    <div class="qb">
+      <h4>📋 Tipo de consulta</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <label class="mc-tipo-opt" style="flex:1;min-width:140px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;border:2px solid var(--line);border-radius:8px;font-size:12.5px;font-weight:600;transition:all .2s">
+          <input type="radio" name="mc-tipo" value="inv" checked onchange="mcTipoCambio()" style="accent-color:var(--edenor)"> 📦 Inventario actual
+        </label>
+        <label class="mc-tipo-opt" style="flex:1;min-width:140px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;border:2px solid var(--line);border-radius:8px;font-size:12.5px;font-weight:600;transition:all .2s">
+          <input type="radio" name="mc-tipo" value="mov" onchange="mcTipoCambio()" style="accent-color:var(--edenor)"> 🔄 Movimientos
+        </label>
+        <label class="mc-tipo-opt" style="flex:1;min-width:140px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;border:2px solid var(--line);border-radius:8px;font-size:12.5px;font-weight:600;transition:all .2s">
+          <input type="radio" name="mc-tipo" value="cuad" onchange="mcTipoCambio()" style="accent-color:var(--edenor)"> 👥 Saldo por cuadrilla
+        </label>
       </div>
     </div>
-    <div id="mc-result" style="margin-top:16px"></div>
+    <div class="qb">
+      <h4>🔎 Filtros <button class="btn ghost" style="margin-left:auto;font-size:10.5px;padding:3px 10px" onclick="mcLimpiar()">Limpiar filtros</button></h4>
+      <div class="ql-fgrid">
+        <div class="qlf"><label>N° Serie</label><input id="mc-serie" placeholder="Buscar serie…"></div>
+        <div class="qlf"><label>Matrícula</label><input id="mc-mat" placeholder="Buscar matrícula…"></div>
+        <div class="qlf"><label>Estado</label><select id="mc-estado"><option value="">Todos</option>${MED_ESTADOS.map(e=>`<option>${e}</option>`).join('')}</select></div>
+        <div class="qlf"><label>Cuadrilla</label><select id="mc-cuad"><option value="">Todas</option>${cuadsDime.map(c=>`<option>${c.legajo} — ${c.apellido} ${c.nombre}</option>`).join('')}</select></div>
+        <div class="qlf" id="mc-fechas-box"><label>Fecha desde</label><input type="date" id="mc-fd"></div>
+        <div class="qlf" id="mc-fechas-box2"><label>Fecha hasta</label><input type="date" id="mc-fh"></div>
+      </div>
+    </div>
+    <div class="qb">
+      <div class="qb-actions">
+        <button class="btn ghost" onclick="mcExport()">📥 Exportar Excel</button>
+        <button class="btn primary" onclick="mcEjecutar()">🔎 Ejecutar consulta</button>
+      </div>
+    </div>
+    <div id="mc-result"></div>
   </div>`;
 };
 
+function mcTipoCambio(){
+  const sel=document.querySelector('input[name="mc-tipo"]:checked');
+  document.querySelectorAll('.mc-tipo-opt').forEach(l=>{
+    const r=l.querySelector('input');
+    l.style.borderColor=r.checked?'var(--edenor)':'var(--line)';
+    l.style.background=r.checked?'rgba(37,87,58,.06)':'#fff';
+  });
+  const tipo=sel?sel.value:'inv';
+  const fb=document.getElementById('mc-fechas-box');
+  const fb2=document.getElementById('mc-fechas-box2');
+  if(fb)fb.style.display=tipo==='mov'?'':'none';
+  if(fb2)fb2.style.display=tipo==='mov'?'':'none';
+}
+function mcLimpiar(){
+  ['mc-serie','mc-mat','mc-fd','mc-fh'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+  ['mc-estado','mc-cuad'].forEach(id=>{const el=document.getElementById(id);if(el)el.selectedIndex=0});
+  document.getElementById('mc-result').innerHTML='';
+}
+
 function mcEjecutar(){
-  const tipo=document.getElementById('mc-tipo').value;
+  const sel=document.querySelector('input[name="mc-tipo"]:checked');
+  const tipo=sel?sel.value:'inv';
   const serie=(document.getElementById('mc-serie').value||'').trim().toLowerCase();
   const mat=(document.getElementById('mc-mat').value||'').trim().toLowerCase();
   const estado=document.getElementById('mc-estado').value;
@@ -6825,7 +6865,19 @@ function mcEjecutar(){
     if(mat)rows=rows.filter(r=>String(r.matricula).toLowerCase().includes(mat));
     if(estado)rows=rows.filter(r=>r.estado===estado);
     if(cuad)rows=rows.filter(r=>(r.cuadrilla||'')===cuad);
-    let html=`<div style="font-size:12px;color:var(--gray);margin-bottom:6px">${rows.length} medidores encontrados</div>`;
+    const enDep=rows.filter(r=>r.estado==='En depósito').length;
+    const entreg=rows.filter(r=>r.estado==='Entregado').length;
+    const instal=rows.filter(r=>r.estado==='Instalado').length;
+    const devol=rows.filter(r=>r.estado==='Devuelto').length;
+    const desv=rows.filter(r=>r.estado==='Desvalorizado').length;
+    let html=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <div class="mc-stat" style="border-left:3px solid var(--edenor)"><div class="mc-stat-n">${rows.length}</div><div class="mc-stat-l">Total</div></div>
+      <div class="mc-stat" style="border-left:3px solid #2196f3"><div class="mc-stat-n">${enDep}</div><div class="mc-stat-l">En depósito</div></div>
+      <div class="mc-stat" style="border-left:3px solid #ff9800"><div class="mc-stat-n">${entreg}</div><div class="mc-stat-l">Entregados</div></div>
+      <div class="mc-stat" style="border-left:3px solid #4caf50"><div class="mc-stat-n">${instal}</div><div class="mc-stat-l">Instalados</div></div>
+      <div class="mc-stat" style="border-left:3px solid #9c27b0"><div class="mc-stat-n">${devol}</div><div class="mc-stat-l">Devueltos</div></div>
+      <div class="mc-stat" style="border-left:3px solid #f44336"><div class="mc-stat-n">${desv}</div><div class="mc-stat-l">Desvalorizados</div></div>
+    </div>`;
     html+=`<div class="tablewrap"><table id="mc-table"><thead><tr><th>Serie</th><th>Matrícula</th><th>Descripción</th><th>Estado</th><th>Cuadrilla</th><th>F.Ingreso</th><th>F.Salida</th></tr></thead><tbody>`;
     rows.forEach(r=>html+=`<tr><td class="idcell">${r.serie}</td><td>${r.matricula||''}</td><td>${r.descripcion||''}</td><td>${medEstadoPill(r.estado)}</td><td>${r.cuadrilla||'-'}</td><td>${r.fechaIngreso||'-'}</td><td>${r.fechaSalida||'-'}</td></tr>`);
     html+=`</tbody></table></div>`;
