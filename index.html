@@ -4895,7 +4895,7 @@ function supOpts(){
   return sups.map(n=>`<option${n===def?' selected':''}>${n}</option>`).join('');
 }
 function nowLocal(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
-function fmtFechaHora(iso){if(!iso)return'—';iso=normalizeFecha(iso);const d=iso.slice(0,10),t=iso.length>10?iso.slice(11,16):'';return fmtDate(d)+(t?' · '+t+' hs':'')}
+function fmtFechaHora(iso){if(!iso)return'—';iso=normalizeFecha(iso);if(iso.length>10){const dt=new Date(iso);if(!isNaN(dt)){const p=n=>String(n).padStart(2,'0');return fmtDate(iso.slice(0,10))+' · '+p(dt.getHours())+':'+p(dt.getMinutes())+' hs'}}return fmtDate(iso.slice(0,10))}
 function stockMap(){
   /* Usa _calcStockActual para evitar duplicar lógica de stock */
   return _calcStockActual();
