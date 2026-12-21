@@ -501,7 +501,7 @@ const DB={
   update(t,id,changes){const d=this.getAll(t);const sid=String(id);const i=d.findIndex(r=>String(r.id)===sid);if(i<0)return null;Object.assign(d[i],changes);this.save(t,d);return d[i]},
   del(t,id){const sid=String(id);const d=this.getAll(t).filter(r=>String(r.id)!==sid);this.save(t,d)},
   get(t,id){const sid=String(id);return this.getAll(t).find(r=>String(r.id)===sid)||null},
-  nextId(t){const d=this.getAll(t);if(!d.length)return 1;return Math.max(...d.map(r=>r.id))+1},
+  nextId(t){const d=this.getAll(t);if(!d.length)return 1;const normal=d.filter(r=>r.id<=1000000);if(!normal.length)return 1;return Math.max(...normal.map(r=>r.id))+1},
   count(t){return this.getAll(t).length}
 };
 
@@ -1947,6 +1947,37 @@ function migratePermisos(){
       console.log('[Mig v27] Quitados sufijos de '+sufFix2+' remitos');
     }
     localStorage.setItem('wms_mig_v27','1');
+  }
+
+  /* ── Migración v28: Re-renumerar IDs gigantes en TODAS las tablas ── */
+  if(!localStorage.getItem('wms_mig_v28')){
+    const tablas28=['materiales','obras','cuadrillas','supervisores','usuarios','despachos','solicitudes','devoluciones','traspasos','contratistas','ingresos','medidores','reservas','notificaciones'];
+    let totalFix28=0;
+    tablas28.forEach(t=>{
+      const data=DB.getAll(t);
+      const giants=data.filter(r=>r.id>1000000);
+      if(!giants.length)return;
+      const normalMax=data.filter(r=>r.id<=1000000).reduce((mx,r)=>Math.max(mx,r.id),0);
+      let nextN=normalMax+1;
+      const idMap={};
+      giants.sort((a,b)=>a.id-b.id).forEach(g=>{idMap[g.id]=nextN;g.id=nextN;nextN++});
+      DB.save(t,data);
+      totalFix28+=giants.length;
+      if(t==='despachos'){
+        const sols=DB.getAll('solicitudes');
+        let solUpd=false;
+        sols.forEach(s=>{if(s.despachoId&&idMap[s.despachoId]){s.despachoId=idMap[s.despachoId];solUpd=true}});
+        if(solUpd)DB.save('solicitudes',sols);
+      }
+      if(t==='solicitudes'){
+        const desps=DB.getAll('despachos');
+        let dUpd=false;
+        desps.forEach(d=>{if(d.solicitudId&&idMap[d.solicitudId]){d.solicitudId=idMap[d.solicitudId];dUpd=true}});
+        if(dUpd)DB.save('despachos',desps);
+      }
+    });
+    if(totalFix28)console.log('[Mig v28] Renumerados '+totalFix28+' registros con IDs gigantes');
+    localStorage.setItem('wms_mig_v28','1');
   }
 }
 
