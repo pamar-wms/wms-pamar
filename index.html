@@ -5528,7 +5528,8 @@ SCREENS.solicitudes=()=>{
     areaGroups.forEach(g=>{
       const areaSols=allSols.filter(s=>solGetArea(s)===g.area&&s.estado!=='Rechazada');
       body+=solAreaHeader(g.icon,g.label,g.color,areaSols.length);
-      body+=solBuildKanban(allSols.filter(s=>solGetArea(s)===g.area),g.aprob);
+      const userCanAprob=g.area==='Mantenimiento'?can('aprobarmant'):g.area==='Dime Mide'?can('aprobardime'):false;
+      body+=solBuildKanban(allSols.filter(s=>solGetArea(s)===g.area),g.aprob&&userCanAprob);
     });
     /* Medidores section */
     const medCount=(DB.getAll('pendMedDespachos')||[]).length+(DB.getAll('remitosMed')||[]).filter(r=>(r.fecha||'').startsWith(today())).length+(DB.getAll('remitosDev')||[]).filter(r=>(r.fecha||'').startsWith(today())).length;
@@ -5545,8 +5546,9 @@ SCREENS.solicitudes=()=>{
   }else{
     /* Single area tab */
     const sols=allSols.filter(s=>solGetArea(s)===_solTabArea);
-    const showAprob=_solTabArea==='Dime Mide'||_solTabArea==='Mantenimiento';
-    body=solBuildKanban(sols,showAprob);
+    const areaIsAprob=_solTabArea==='Dime Mide'||_solTabArea==='Mantenimiento';
+    const userCanAprob=_solTabArea==='Mantenimiento'?can('aprobarmant'):can('aprobardime');
+    body=solBuildKanban(sols,areaIsAprob&&userCanAprob);
     const rechazadas=sols.filter(s=>s.estado==='Rechazada');
     if(rechazadas.length){body+=`<div style="margin-bottom:16px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px">
       <div style="font-weight:700;margin-bottom:6px">✕ Rechazadas (${rechazadas.length})</div>
