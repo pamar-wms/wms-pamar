@@ -7444,6 +7444,7 @@ function repararDespachosOyD(){
   // Helper: resolver nombre de obra actual (el CSV puede tener nombre viejo)
   function resolverObra(nombreViejo){
     if(!nombreViejo)return nombreViejo;
+    if(typeof nombreViejo!=='string')try{nombreViejo=String(nombreViejo)}catch(e){return nombreViejo}
     const exacta=obras.find(x=>x.nombre===nombreViejo);
     if(exacta)return exacta.nombre;
     // Buscar por código numérico (ej: "2 · 5765" → buscar obra que contenga "5765")
