@@ -3476,9 +3476,9 @@ function editReserva(id){
 /* Normaliza nombre de obra para comparación tolerante:
    quita espacios extremos, convierte separadores (· – — -) a guión,
    colapsa espacios múltiples, y pasa a minúsculas */
-function _normObra(s){return(s||'').trim().toLowerCase().replace(/[·–—\-]+/g,'-').replace(/\s+/g,' ')}
+function _normObra(s){return String(s||'').trim().toLowerCase().replace(/[·–—\-]+/g,'-').replace(/\s+/g,' ')}
 /* Extraer solo el número de obra: "2 - 5765" → "5765", "5765 · Nombre" → "5765" */
-function _obraNum(s){const m=(s||'').match(/\b(\d{4,6})\b/);return m?m[1]:''}
+function _obraNum(s){const m=String(s||'').match(/\b(\d{4,6})\b/);return m?m[1]:''}
 function getReservaObra(obraNombre){
   const norm=_normObra(obraNombre);
   let rs=DB.getAll('reservas').filter(r=>_normObra(r.obra)===norm);
