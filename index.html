@@ -5107,7 +5107,8 @@ function volverPreparacion(id){
   closeModal();toast(s.codigo+' volvió a En preparación — podés modificar cantidades');go('solicitudes');
 }
 function imprimirSolicitud(id){
-  const s=DB.get('solicitudes',id);if(!s)return;
+  try{
+  const s=DB.get('solicitudes',id);if(!s){alert('No se encontró la solicitud ID: '+id);return}
   /* Bloqueo de reserva al imprimir picking (OyD solamente) */
   const esDM=s.esDime||s.esMant||['Dime Mide','Mantenimiento'].includes(s.areaSolicitud);
   if(!esDM&&s.obra){
@@ -5145,6 +5146,7 @@ function imprimirSolicitud(id){
     syncEstadoSheet(s.codigo,'En preparación');
     closeModal();toast('Picking impreso · '+s.codigo+' pasó a En preparación');go('solicitudes');
   }
+  }catch(e){alert('Error en imprimirSolicitud: '+e.message);console.error('imprimirSolicitud error:',e)}
 }
 function marcarListoSol(id){withLock(()=>_marcarListoSol(id))}
 function _marcarListoSol(id){
