@@ -408,6 +408,48 @@
   .toast.ok{background:var(--edenor)}
   .toast.err{background:#c53727}
   .toast.warn{background:#b07a00}
+  /* ── PANEL DE CONTROL DE OBRAS ── */
+  .po-top{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .po-summ{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .po-summ-t{font-size:10px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+  .po-summ-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:12px}
+  .po-bar{flex:1;max-width:120px;height:5px;background:#e5e7eb;border-radius:3px;overflow:hidden;margin:0 8px}
+  .po-bar-fill{height:100%;border-radius:3px}
+  .po-tbl-wrap{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .po-tbl{width:100%;border-collapse:collapse;font-size:12px}
+  .po-tbl th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
+  .po-tbl-row{cursor:pointer;transition:background .15s}
+  .po-tbl-row:hover{background:var(--edenor-lt)}
+  .po-tbl-row td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .po-tbl-row td:nth-child(2){font-weight:500}
+  .po-avbar{height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;min-width:80px}
+  .po-avbar-fill{height:100%;border-radius:3px}
+  .po-st{font-size:9px;padding:2px 7px;border-radius:12px;font-weight:600;white-space:nowrap}
+  .po-st-g{background:#dce8df;color:#25573A}
+  .po-st-a{background:#fdf0d5;color:#8a5a00}
+  .po-st-r{background:#fde2e2;color:#9b1c1c}
+  .po-st-b{background:#e3edfb;color:#1c5fb0}
+  .po-expand{display:none}
+  .po-expand.open{display:table-row}
+  .po-expand td{padding:0;border-bottom:1px solid var(--line)}
+  .po-detail{padding:12px 14px 14px 18px;background:#f7f9fb;border-left:3px solid var(--edenor)}
+  .po-detail-section{margin-bottom:10px}
+  .po-detail-section:last-child{margin-bottom:0}
+  .po-detail-section h4{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin:0 0 6px;font-weight:600}
+  .po-detail-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:11px}
+  .po-detail-row .lab{color:var(--gray)}
+  .po-mini-bar{flex:0 0 100px;height:5px;background:#e5e7eb;border-radius:3px;overflow:hidden;margin:0 8px}
+  .po-mini-fill{height:100%;border-radius:3px}
+  .po-cert-line{font-size:11px;padding:2px 0;display:flex;align-items:center;gap:5px}
+  .po-cert-ok{color:var(--edenor)}
+  .po-cert-pend{color:var(--gray);font-style:italic}
+  .po-obs{font-size:11px;background:#fdf0d5;border-left:2px solid #e68a00;padding:6px 10px;border-radius:0 6px 6px 0;margin-top:4px;line-height:1.4}
+  .po-chevron{transition:transform .2s;font-size:11px;color:var(--gray)}
+  .po-tbl-row.active .po-chevron{transform:rotate(90deg)}
+  .po-legend{display:flex;gap:10px;font-size:10px;color:var(--gray);flex-wrap:wrap}
+  .po-legend span{display:flex;align-items:center;gap:3px}
+  .po-dot{width:7px;height:7px;border-radius:2px;display:inline-block}
+  @media(max-width:700px){.po-top{grid-template-columns:1fr}}
   @keyframes slideIn{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
 
   /* Searchable combo in modal */
@@ -598,7 +640,7 @@ const SP={
   TABLES:['materiales','areas','regiones','supervisores','cuadrillas','obras','sectores',
     'proveedores','ingresos','despachos','devoluciones','traspasos','traspcontra',
     'solicitudes','usuarios','reservas','medidores','movmedidores','config',
-    'notificaciones','consultas','remitosMed','remitosDev','pendMedDespachos'],
+    'notificaciones','consultas','remitosMed','remitosDev','pendMedDespachos','obra_panel_data'],
 
   _initialized:false,
   async _waitMsal(maxWait){
@@ -1567,7 +1609,7 @@ function seed(){
   DB.save('traspcontra',[]);
   DB.save('solicitudes',[]);
 
-  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro'];
+  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro','panelobras'];
   DB.save('usuarios',[
     {id:1,nombre:'Guillermo',email:'guillenille@gmail.com',usuario:'guillermo',clave:'admin123',rol:'super',activo:true,permisos:permAll}
   ]);
@@ -1585,10 +1627,10 @@ function seed(){
 
 /* Migración: agrega permisos a usuarios existentes que no lo tengan */
 function migratePermisos(){
-  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro'];
+  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro','panelobras'];
   const permOp=['reservas','ingresos','despachos','devoluciones','traspasos','traspcontra','solicitudes','stockfull','movobra','medidores','medingreso','medsalida','meddevol','medconsulta'];
   const permSup=['nuevasol','missol'];
-  const permJefeDep=['reservas','ingresos','despachos','devoluciones','traspasos','traspcontra','solicitudes','stockfull','movobra','consultalibre','materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto'];
+  const permJefeDep=['reservas','ingresos','despachos','devoluciones','traspasos','traspcontra','solicitudes','stockfull','movobra','consultalibre','materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','panelobras'];
   const permAdmin=['consultalibre','stockfull','movobra','medconsulta'];
   const users=DB.getAll('usuarios');
   let changed=false;
@@ -2008,6 +2050,23 @@ function migratePermisos(){
     }
     localStorage.setItem('wms_mig_v27','1');
   }
+  if(!localStorage.getItem('wms_mig_v28')){
+    let users=DB.getAll('usuarios');
+    const rolesPanel=['super','gerencial','admin','jefedep'];
+    users.forEach(u=>{
+      if(rolesPanel.includes(u.rol)){
+        if(!u.permisos)u.permisos=[];
+        if(!u.permisos.includes('panelobras'))u.permisos.push('panelobras');
+      }
+    });
+    DB.save('usuarios',users);
+    if(currentUser&&rolesPanel.includes(currentUser.rol)){
+      if(!currentUser.permisos)currentUser.permisos=[];
+      if(!currentUser.permisos.includes('panelobras'))currentUser.permisos.push('panelobras');
+    }
+    console.log('[Mig v28] Permiso panelobras asignado');
+    localStorage.setItem('wms_mig_v28','1');
+  }
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -2133,6 +2192,9 @@ const NAV_ITEMS=[
     {id:'medingreso',icon:'📥',label:'Ingreso medidores'},
     {id:'medsalida',icon:'📤',label:'Salida medidores'},
     {id:'meddevol',icon:'↩️',label:'Devolución medidores'}
+  ]},
+  {group:'Panel',items:[
+    {id:'panelobras',icon:'📊',label:'Panel de obras',perm:'panelobras'}
   ]},
   {group:'Consultas',items:[
     {id:'stockfull',icon:'📊',label:'Stock completo'},
@@ -2885,11 +2947,12 @@ function addObra(){
       <div class="field cond show" id="o-gra-f"><label>Grafo</label><input id="o-grafo" placeholder="700000..."></div>
       <div class="field"><label>Inspector</label><input id="o-inspector" placeholder="Texto libre"></div>
       <div class="field"><label>Estado</label><select id="o-estado"><option>Activa</option><option>Finalizada</option></select></div>
+      <div class="field wide" style="display:flex;align-items:center;gap:8px;padding-top:6px"><input type="checkbox" id="o-panel" style="width:16px;height:16px"><label for="o-panel" style="cursor:pointer;font-size:12px">📊 Seguir en panel de control de obras</label></div>
     </div>
     <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveObra()">💾 Guardar</button></div>`);
 }
 function saveObra(editId){
-  const d={nombre:document.getElementById('o-nombre').value.trim(),area:document.getElementById('o-area').value,region:document.getElementById('o-region').value,pep:(document.getElementById('o-pep')||{}).value||'',pedido:(document.getElementById('o-pedido')||{}).value||'',grafo:(document.getElementById('o-grafo')||{}).value||'',inspector:(document.getElementById('o-inspector')||{}).value||'',estado:document.getElementById('o-estado').value};
+  const d={nombre:document.getElementById('o-nombre').value.trim(),area:document.getElementById('o-area').value,region:document.getElementById('o-region').value,pep:(document.getElementById('o-pep')||{}).value||'',pedido:(document.getElementById('o-pedido')||{}).value||'',grafo:(document.getElementById('o-grafo')||{}).value||'',inspector:(document.getElementById('o-inspector')||{}).value||'',estado:document.getElementById('o-estado').value,seguimientoPanel:!!(document.getElementById('o-panel')&&document.getElementById('o-panel').checked)};
   if(!d.nombre){toast('El nombre es obligatorio','err');return}
   if(editId){
     const old=DB.get('obras',editId);
@@ -2924,6 +2987,7 @@ function editObra(id){
       <div class="field cond ${['Mantenimiento','Obra y Distribución'].includes(r.area)?'show':''}" id="o-gra-f"><label>Grafo</label><input id="o-grafo" value="${r.grafo||''}"></div>
       <div class="field"><label>Inspector</label><input id="o-inspector" value="${r.inspector||''}"></div>
       <div class="field"><label>Estado</label><select id="o-estado">${['Activa','Finalizada'].map(e=>`<option${e===r.estado?' selected':''}>${e}</option>`).join('')}</select></div>
+      <div class="field wide" style="display:flex;align-items:center;gap:8px;padding-top:6px"><input type="checkbox" id="o-panel" ${r.seguimientoPanel?'checked':''} style="width:16px;height:16px"><label for="o-panel" style="cursor:pointer;font-size:12px">📊 Seguir en panel de control de obras</label></div>
     </div>
     <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveObra(${id})">💾 Guardar</button></div>`);
 }
@@ -7263,6 +7327,164 @@ function qlLoad(qid){
   document.querySelectorAll('.ql-col').forEach(c=>c.checked=st.cols.includes(c.value));
   document.getElementById('ql-group').value=st.group||'';document.getElementById('ql-sort').value=st.sort;document.getElementById('ql-dir').value=st.dir;document.getElementById('ql-limit').value=st.limit||'0';
   runConsulta();toast('Consulta cargada: '+q.nombre);
+}
+
+// ─── PANEL DE CONTROL DE OBRAS ──────────────
+SCREENS.panelobras=()=>{
+  const obras=DB.getAll('obras').filter(o=>o.seguimientoPanel&&!(/dime/i.test(o.area)));
+  const panelData=DB.getAll('obra_panel_data');
+  /* Helpers */
+  function getPD(obraId){return panelData.find(p=>p.obraId===obraId)||{}}
+  function calcMatPct(obraNombre){
+    const res=getReservaObra(obraNombre);
+    if(!res||!res.items||!res.items.length)return null;
+    const despObra=DB.getAll('despachos').filter(d=>_normObra(d.obra)===_normObra(obraNombre));
+    let totalRes=0,totalDesp=0;
+    res.items.forEach(it=>{
+      totalRes+=it.cantidad;
+      const yaDesp=despObra.reduce((s,d)=>s+(d.items||[]).filter(x=>String(x.matricula)===String(it.matricula)).reduce((ss,x)=>ss+x.cantidad,0),0);
+      totalDesp+=yaDesp;
+    });
+    return totalRes>0?Math.round(totalDesp/totalRes*100):0;
+  }
+  /* Summary boxes */
+  const estados={};const areas={};
+  obras.forEach(o=>{estados[o.estado||'Sin estado']=(estados[o.estado||'Sin estado']||0)+1;areas[o.area||'Sin área']=(areas[o.area||'Sin área']||0)+1});
+  const summHtml=`<div class="po-summ">${Object.entries(estados).map(([k,v])=>`<div class="po-kpi"><span class="po-kpi-n">${v}</span><span class="po-kpi-l">${k}</span></div>`).join('')}<div class="po-kpi"><span class="po-kpi-n">${obras.length}</span><span class="po-kpi-l">Total</span></div></div>`;
+  /* Table rows */
+  const rowsHtml=obras.map(o=>{
+    const pd=getPD(o.id);
+    const avance=pd.avance||0;
+    const matPct=calcMatPct(o.nombre);
+    const matDisplay=matPct!==null?matPct+'%':'Sin reserva';
+    const matColor=matPct===null?'var(--gray)':matPct>=100?'#0a9b5e':matPct>50?'#e68a00':'#3b82f6';
+    const avColor=avance>=100?'#0a9b5e':avance>50?'#e68a00':'#3b82f6';
+    const certs=(pd.certificados||[]);
+    const certOk=certs.filter(c=>c.estado==='Aprobado').length;
+    const certPend=certs.filter(c=>c.estado!=='Aprobado').length;
+    const obs=pd.observaciones||'';
+    return `<div class="po-tbl-row" onclick="poPanelToggle(this)">
+      <div class="po-cell po-c-obra">${o.nombre}</div>
+      <div class="po-cell po-c-area">${o.area||'-'}</div>
+      <div class="po-cell po-c-estado"><span class="badge ${(o.estado||'').toLowerCase().replace(/\s/g,'')}">${o.estado||'—'}</span></div>
+      <div class="po-cell po-c-avance">${avance}%</div>
+      <div class="po-cell po-c-bar"><div class="po-bar-bg"><div class="po-bar-fill" style="width:${Math.min(avance,100)}%;background:${avColor}"></div></div></div>
+      <div class="po-cell po-c-chev"><span class="po-chevron">▶</span></div>
+      <div class="po-detail">
+        <div class="po-detail-grid">
+          <div class="po-detail-item"><span class="po-detail-label">📦 Materiales despachados</span><span style="color:${matColor};font-weight:700">${matDisplay}</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">📋 Certificados</span><span>${certOk>0?'<span class="po-cert-ok">'+certOk+' aprobado'+(certOk>1?'s':'')+'</span>':''}${certPend>0?' <span class="po-cert-pend">'+certPend+' pendiente'+(certPend>1?'s':'')+'</span>':''}${certOk===0&&certPend===0?'<span style="color:var(--gray)">—</span>':''}</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">📝 Observaciones</span><span>${obs||'<span style="color:var(--gray)">Sin observaciones</span>'}</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">📅 Inicio</span><span>${pd.fechaInicio?fmtDate(pd.fechaInicio):'—'}</span></div>
+          <div class="po-detail-item"><span class="po-detail-label">📅 Fin estimado</span><span>${pd.fechaFin?fmtDate(pd.fechaFin):'—'}</span></div>
+        </div>
+        ${can('panelobras')?`<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn ghost" onclick="event.stopPropagation();poPanelEditAvance(${o.id})" style="font-size:11px">📊 Avance</button>
+          <button class="btn ghost" onclick="event.stopPropagation();poPanelEditCert(${o.id})" style="font-size:11px">📋 Certificado</button>
+          <button class="btn ghost" onclick="event.stopPropagation();poPanelEditObs(${o.id})" style="font-size:11px">📝 Observación</button>
+          <button class="btn ghost" onclick="event.stopPropagation();poPanelEditFechas(${o.id})" style="font-size:11px">📅 Fechas</button>
+        </div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<div class="screen on" style="display:block">
+    <div class="shead"><div class="sicon">📊</div><div><h1>Panel de Control de Obras</h1><p>${obras.length} obra${obras.length!==1?'s':''} en seguimiento</p></div></div>
+    ${summHtml}
+    <div class="po-tbl-wrap">
+      <div class="po-tbl">
+        <div class="po-tbl-header">
+          <div class="po-cell po-c-obra">Obra</div>
+          <div class="po-cell po-c-area">Área</div>
+          <div class="po-cell po-c-estado">Estado</div>
+          <div class="po-cell po-c-avance">Avance</div>
+          <div class="po-cell po-c-bar"></div>
+          <div class="po-cell po-c-chev"></div>
+        </div>
+        ${rowsHtml||'<div style="padding:30px;text-align:center;color:var(--gray)">No hay obras marcadas para seguimiento.<br>Editá una obra y activá "📊 Seguir en panel de control".</div>'}
+      </div>
+    </div>
+    <div class="po-legend">
+      <span>🟢 100%</span><span>🟠 &gt;50%</span><span>🔵 ≤50%</span>
+    </div>
+  </div>`;
+};
+function poPanelToggle(row){
+  row.classList.toggle('po-expand');
+}
+function poPanelEditAvance(obraId){
+  const pd=DB.getAll('obra_panel_data').find(p=>p.obraId===obraId)||{};
+  openModal(`<h3>📊 Cargar Avance</h3>
+    <div class="fgrid"><div class="field"><label>Avance (%)</label><input type="number" id="po-avance" min="0" max="100" value="${pd.avance||0}"></div></div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveAvance(${obraId})">💾 Guardar</button></div>`);
+}
+function poPanelSaveAvance(obraId){
+  const v=parseInt(document.getElementById('po-avance').value)||0;
+  let all=DB.getAll('obra_panel_data');let pd=all.find(p=>p.obraId===obraId);
+  if(pd){pd.avance=v;DB.save('obra_panel_data',all)}
+  else{DB.add('obra_panel_data',{obraId,avance:v,certificados:[],observaciones:'',fechaInicio:'',fechaFin:''})}
+  closeModal();toast('Avance actualizado');go('panelobras');
+}
+function poPanelEditCert(obraId){
+  const pd=DB.getAll('obra_panel_data').find(p=>p.obraId===obraId)||{};
+  const certs=pd.certificados||[];
+  const listHtml=certs.map((c,i)=>`<div style="display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)"><span style="flex:1;font-size:12px"><b>${c.nombre}</b> — ${c.estado} — ${fmtDate(c.fecha)}</span><button class="btn ghost" onclick="poPanelDelCert(${obraId},${i})" style="font-size:10px;color:#c0392b">✕</button></div>`).join('');
+  openModal(`<h3>📋 Certificados</h3>
+    <div id="po-cert-list">${listHtml||'<p style="color:var(--gray);font-size:12px">Sin certificados cargados</p>'}</div>
+    <hr style="margin:10px 0">
+    <h4 style="font-size:12px;margin-bottom:6px">Agregar certificado</h4>
+    <div class="fgrid">
+      <div class="field"><label>Nombre/N°</label><input id="po-cert-nom" placeholder="Ej: Cert. #1"></div>
+      <div class="field"><label>Estado</label><select id="po-cert-est"><option>Presentado</option><option>Aprobado</option><option>Rechazado</option><option>En revisión</option></select></div>
+      <div class="field"><label>Fecha</label><input type="date" id="po-cert-fecha" value="${today()}"></div>
+    </div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cerrar</button><button class="btn primary" onclick="poPanelAddCert(${obraId})">➕ Agregar</button></div>`);
+}
+function poPanelAddCert(obraId){
+  const nom=document.getElementById('po-cert-nom').value.trim();
+  if(!nom){toast('Ingresá un nombre','err');return}
+  const est=document.getElementById('po-cert-est').value;
+  const fecha=document.getElementById('po-cert-fecha').value||today();
+  let all=DB.getAll('obra_panel_data');let pd=all.find(p=>p.obraId===obraId);
+  if(pd){if(!pd.certificados)pd.certificados=[];pd.certificados.push({nombre:nom,estado:est,fecha});DB.save('obra_panel_data',all)}
+  else{DB.add('obra_panel_data',{obraId,avance:0,certificados:[{nombre:nom,estado:est,fecha}],observaciones:'',fechaInicio:'',fechaFin:''})}
+  closeModal();toast('Certificado agregado');poPanelEditCert(obraId);
+}
+function poPanelDelCert(obraId,idx){
+  if(!confirm('¿Eliminar este certificado?'))return;
+  let all=DB.getAll('obra_panel_data');let pd=all.find(p=>p.obraId===obraId);
+  if(pd&&pd.certificados){pd.certificados.splice(idx,1);DB.save('obra_panel_data',all)}
+  closeModal();toast('Certificado eliminado');poPanelEditCert(obraId);
+}
+function poPanelEditObs(obraId){
+  const pd=DB.getAll('obra_panel_data').find(p=>p.obraId===obraId)||{};
+  openModal(`<h3>📝 Observaciones</h3>
+    <div class="field wide"><textarea id="po-obs" rows="4" style="width:100%">${pd.observaciones||''}</textarea></div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveObs(${obraId})">💾 Guardar</button></div>`);
+}
+function poPanelSaveObs(obraId){
+  const v=document.getElementById('po-obs').value.trim();
+  let all=DB.getAll('obra_panel_data');let pd=all.find(p=>p.obraId===obraId);
+  if(pd){pd.observaciones=v;DB.save('obra_panel_data',all)}
+  else{DB.add('obra_panel_data',{obraId,avance:0,certificados:[],observaciones:v,fechaInicio:'',fechaFin:''})}
+  closeModal();toast('Observaciones guardadas');go('panelobras');
+}
+function poPanelEditFechas(obraId){
+  const pd=DB.getAll('obra_panel_data').find(p=>p.obraId===obraId)||{};
+  openModal(`<h3>📅 Fechas de obra</h3>
+    <div class="fgrid">
+      <div class="field"><label>Fecha inicio</label><input type="date" id="po-fi" value="${pd.fechaInicio||''}"></div>
+      <div class="field"><label>Fecha fin estimada</label><input type="date" id="po-ff" value="${pd.fechaFin||''}"></div>
+    </div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveFechas(${obraId})">💾 Guardar</button></div>`);
+}
+function poPanelSaveFechas(obraId){
+  const fi=document.getElementById('po-fi').value;
+  const ff=document.getElementById('po-ff').value;
+  let all=DB.getAll('obra_panel_data');let pd=all.find(p=>p.obraId===obraId);
+  if(pd){pd.fechaInicio=fi;pd.fechaFin=ff;DB.save('obra_panel_data',all)}
+  else{DB.add('obra_panel_data',{obraId,avance:0,certificados:[],observaciones:'',fechaInicio:fi,fechaFin:ff})}
+  closeModal();toast('Fechas guardadas');go('panelobras');
 }
 
 /* ══════════════════════════════════════════════════════════
