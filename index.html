@@ -3444,7 +3444,9 @@ function resCantEnter(){
   if(!mat||cant<=0){toast('Matrícula y cantidad requeridas','err');return}
   const desc=matLookup(mat);
   if(!desc){toast('Matrícula no encontrada','err');mi.select();return}
-  resItems.push({matricula:mat,descripcion:desc,cantidad:cant});
+  const exist=resItems.find(x=>String(x.matricula)===String(mat));
+  if(exist){exist.cantidad+=cant;toast('✔ Sumado +'+cant+' a matrícula '+mat+' (total: '+exist.cantidad+')')}
+  else{resItems.push({matricula:mat,descripcion:desc,cantidad:cant})}
   mi.value='';ci.value='';
   document.getElementById('res-desc-inp').value='';
   renderResItemsList();
@@ -3559,14 +3561,22 @@ function getReservaObra(obraNombre){
     if(num) rs=DB.getAll('reservas').filter(r=>_obraNum(r.obra)===num);
   }
   if(!rs.length)return null;
-  if(rs.length===1)return rs[0];
+  /* Consolidar ítems duplicados (misma matrícula) dentro de cada reserva y entre reservas */
   const map={};
   rs.forEach(r=>(r.items||[]).forEach(it=>{
     const k=String(it.matricula);
     if(map[k])map[k].cantidad+=it.cantidad;
     else map[k]={...it};
   }));
-  return {obra:obraNombre,items:Object.values(map),fusionada:true};
+  const consolidated=Object.values(map);
+  if(rs.length===1){
+    /* Si la reserva tenía duplicados internos, limpiarlos en disco para que no se acumulen */
+    if(consolidated.length!==(rs[0].items||[]).length){
+      DB.update('reservas',rs[0].id,{items:consolidated});
+    }
+    return {...rs[0],items:consolidated};
+  }
+  return {obra:obraNombre,items:consolidated,fusionada:true};
 }
 
 // ─── INGRESOS ────────────────────────────
@@ -5367,12 +5377,12 @@ function validarReservaSolicitud(s){
   const items=[];
   itemsAEntregar.forEach(it=>{
     const cant=it.cantEntregada??it.cantidad;
-    const ri=reserva.items.find(r=>String(r.matricula)===String(it.matricula));
-    if(!ri){items.push({matricula:it.matricula,descripcion:it.descripcion,pedido:cant,reservado:0,despachado:0,disponible:0,falta:cant,tipo:'no_reservado'});return}
+    const totalReservado=reserva.items.filter(r=>String(r.matricula)===String(it.matricula)).reduce((s,r)=>s+r.cantidad,0);
+    if(!totalReservado){items.push({matricula:it.matricula,descripcion:it.descripcion,pedido:cant,reservado:0,despachado:0,disponible:0,falta:cant,tipo:'no_reservado'});return}
     const yaDesp=despPrevios.reduce((sum,d)=>sum+(d.items||[]).filter(x=>String(x.matricula)===String(it.matricula)).reduce((ss,x)=>ss+x.cantidad,0),0);
-    const disponible=ri.cantidad-yaDesp;
+    const disponible=totalReservado-yaDesp;
     if(cant>disponible){
-      items.push({matricula:it.matricula,descripcion:it.descripcion,pedido:cant,reservado:ri.cantidad,despachado:yaDesp,disponible:Math.max(0,disponible),falta:cant-Math.max(0,disponible),tipo:disponible<=0?'agotado':'excede'});
+      items.push({matricula:it.matricula,descripcion:it.descripcion,pedido:cant,reservado:totalReservado,despachado:yaDesp,disponible:Math.max(0,disponible),falta:cant-Math.max(0,disponible),tipo:disponible<=0?'agotado':'excede'});
     }
   });
   if(items.length)return {sinReserva:false,obra:s.obra,items};
