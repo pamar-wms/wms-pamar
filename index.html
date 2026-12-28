@@ -7383,7 +7383,7 @@ SCREENS.panelobras=function(){
 
   html+=`<div class="po-card"><div class="po-card-head">📋 Obras en Seguimiento</div>
   <div style="overflow-x:auto"><table class="po-tbl"><thead><tr>
-    <th></th><th>Obra</th><th>Área</th><th>Estado</th><th>Avance Obra</th><th>Materiales</th><th>Certificados</th>
+    <th></th><th>Obra</th><th>Área</th><th>Estado</th><th>Avance Obra</th><th>Materiales</th><th>Plazo</th><th>Certificados</th>
   </tr></thead><tbody>`;
 
   obras.forEach(o=>{
@@ -7410,6 +7410,19 @@ SCREENS.panelobras=function(){
     if(!certTotal){certHtml='<span style="color:#999;font-size:11px">—</span>'}
     else{certHtml=`<span style="font-size:12px;font-weight:600;${certAprobados===certTotal?'color:#2e7d32':'color:#e65100'}">${certAprobados}/${certTotal} ${certAprobados===certTotal?'✔':'⏳'}</span>`}
 
+    /* Plazo — calcular días restantes para tabla */
+    let plazoHtml='<span style="color:#999;font-size:11px">—</span>';
+    if(pd.fechaInicio&&pd.fechaFin){
+      const _hoy=new Date();_hoy.setHours(0,0,0,0);
+      const _ff=new Date(pd.fechaFin+'T00:00:00');
+      const _dRest=Math.round((_ff-_hoy)/(86400000));
+      if(_dRest<0) plazoHtml='<span style="font-size:12px;font-weight:700;color:#c0392b">⚠️ Vencida</span>';
+      else if(_dRest===0) plazoHtml='<span style="font-size:12px;font-weight:700;color:#e67e22">Hoy</span>';
+      else if(_dRest<=7) plazoHtml='<span style="font-size:12px;font-weight:700;color:#e67e22">'+_dRest+' días</span>';
+      else if(_dRest<=30) plazoHtml='<span style="font-size:12px;font-weight:600;color:#f39c12">'+_dRest+' días</span>';
+      else plazoHtml='<span style="font-size:12px;font-weight:600;color:#27ae60">'+_dRest+' días</span>';
+    }
+
     html+=`<tr class="po-row" onclick="poPanelToggle('po-det-${o.id}',this)">
       <td><span class="po-chevron">▶</span></td>
       <td><strong>${o.nombre}</strong></td>
@@ -7417,9 +7430,10 @@ SCREENS.panelobras=function(){
       <td><span class="badge ${o.estado==='Activa'?'ok':'info'}">${o.estado}</span></td>
       <td>${poBarHtml(avance)}</td>
       <td>${poBarHtml(matPct)}</td>
+      <td>${plazoHtml}</td>
       <td>${certHtml}</td>
     </tr>
-    <tr id="po-det-${o.id}" class="po-detail-row" style="display:none"><td colspan="7">
+    <tr id="po-det-${o.id}" class="po-detail-row" style="display:none"><td colspan="8">
       <div class="po-detail">
         <div class="po-detail-box"><h4>📐 Datos de Obra</h4>
           <p><b>Región:</b> ${o.region||'-'}</p>
@@ -7452,11 +7466,17 @@ SCREENS.panelobras=function(){
             else if(diasRest<=7) tagRest='<span style="color:#e67e22;font-weight:700">⏰ '+diasRest+' día(s) para finalizar</span>';
             else tagRest='<span style="color:#27ae60;font-weight:600">📆 En plazo</span>';
             return `<hr style="border:none;border-top:1px solid #e8f0e8;margin:8px 0">
-              <div style="display:flex;justify-content:space-between;margin:6px 0">
-                <div style="text-align:center"><div style="font-size:1.3rem;font-weight:700;color:#2c3e50">${Math.max(0,diasTransc)}</div><div style="font-size:.7rem;color:#7f8c8d;text-transform:uppercase">Transcurridos</div></div>
-                <div style="text-align:center"><div style="font-size:1.3rem;font-weight:700;color:#2c3e50">${totalDias}</div><div style="font-size:.7rem;color:#7f8c8d;text-transform:uppercase">Plazo total</div></div>
-                <div style="text-align:center"><div style="font-size:1.3rem;font-weight:700;color:${diasRest<0?'#c0392b':diasRest<=7?'#e67e22':'#27ae60'}">${diasRest<0?0:diasRest}</div><div style="font-size:.7rem;color:#7f8c8d;text-transform:uppercase">Restantes</div></div>
+              <div style="display:flex;gap:8px;margin:6px 0">
+                <div style="flex:1;background:#f0f7f0;border-radius:8px;padding:8px;text-align:center">
+                  <div style="font-size:1.4rem;font-weight:700;color:#2c3e50">${Math.max(0,diasTransc)}</div>
+                  <div style="font-size:.68rem;color:#7f8c8d">días transcurridos</div>
+                </div>
+                <div style="flex:1;background:${diasRest<0?'#fdecea':diasRest<=7?'#fff3e0':'#e8f5e9'};border-radius:8px;padding:8px;text-align:center;border:2px solid ${diasRest<0?'#c0392b':diasRest<=7?'#e67e22':'#27ae60'}">
+                  <div style="font-size:1.4rem;font-weight:700;color:${diasRest<0?'#c0392b':diasRest<=7?'#e67e22':'#27ae60'}">${diasRest<0?0:diasRest}</div>
+                  <div style="font-size:.68rem;color:#555;font-weight:600">días restantes</div>
+                </div>
               </div>
+              <p style="margin:2px 0 6px;font-size:11px;color:#999;text-align:center">Plazo total: ${totalDias} días</p>
               ${poBarHtml(pctTiempo,'100%')}
               <p style="margin:6px 0 0;font-size:12px;text-align:center">${tagRest}</p>`;
           })()}
