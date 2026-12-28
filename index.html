@@ -7481,14 +7481,30 @@ SCREENS.panelobras=function(){
               <p style="margin:6px 0 0;font-size:12px;text-align:center">${tagRest}</p>`;
           })()}
         </div>
+        <div class="po-detail-box"><h4>💰 Montos</h4>
+          ${(()=>{
+            const montoIni=pd.montoInicial||0;
+            const montoCert=certs.reduce((s,c)=>s+(c.monto||0),0);
+            const pctMonto=montoIni>0?Math.round(montoCert/montoIni*100):0;
+            const diff=montoCert-montoIni;
+            const fmtM=v=>'$ '+v.toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0});
+            if(!montoIni) return '<p style="color:#999">Sin monto inicial definido</p>'+(can('panelobras')?`<button class="btn sm" style="margin-top:6px" onclick="poPanelEditMonto('${o.nombre.replace(/'/g,"\\'")}')">💰 Definir monto</button>`:'');
+            return `<p style="margin:6px 0;font-size:13px"><b>Valor de obra:</b> <span style="font-size:15px;font-weight:700;color:#1a237e">${fmtM(montoIni)}</span></p>
+              <p style="margin:6px 0;font-size:13px"><b>Certificado acumulado:</b> <span style="font-size:15px;font-weight:700;color:#2e7d32">${fmtM(montoCert)}</span></p>
+              <p style="margin:6px 0;font-size:12px;color:#555"><b>Avance certificado:</b> ${pctMonto}%</p>
+              ${poBarHtml(pctMonto,'100%')}`;
+          })()}
+        </div>
         <div class="po-detail-box" style="grid-column:1/-1"><h4>📄 Certificados (${certAprobados}/${certTotal})</h4>
-          ${certs.length?`<table class="po-cert-mini"><thead><tr><th>N°</th><th>Estado</th>${can('panelobras')?'<th>Acc.</th>':''}</tr></thead><tbody>${certs.map((c,ci)=>{
+          ${certs.length?`<table class="po-cert-mini"><thead><tr><th>N°</th><th>Monto</th><th>Estado</th>${can('panelobras')?'<th>Acc.</th>':''}</tr></thead><tbody>${certs.map((c,ci)=>{
             const eIcon=c.estado==='aprobado'?'✔':c.estado==='presentado'?'📤':'⏳';
-            return `<tr><td><b>${esc(c.nro)}</b></td><td><span class="po-cert-badge ${c.estado}">${eIcon} ${c.estado.charAt(0).toUpperCase()+c.estado.slice(1)}</span></td>${can('panelobras')?`<td style="white-space:nowrap"><button class="btn sm" style="font-size:10px;padding:2px 6px" onclick="poPanelEditCertItem('${o.nombre.replace(/'/g,"\\'")}',${ci})">✏️</button> <button class="btn sm" style="font-size:10px;padding:2px 6px;color:#c53727" onclick="poPanelDelCert('${o.nombre.replace(/'/g,"\\'")}',${ci})">🗑️</button></td>`:''}</tr>`}).join('')}</tbody></table>`:'<p style="color:#999">Sin certificados cargados</p>'}
+            const fmtC=v=>v?'$'+v.toLocaleString('es-AR'):'—';
+            return `<tr><td><b>${esc(c.nro)}</b></td><td>${fmtC(c.monto)}</td><td><span class="po-cert-badge ${c.estado}">${eIcon} ${c.estado.charAt(0).toUpperCase()+c.estado.slice(1)}</span></td>${can('panelobras')?`<td style="white-space:nowrap"><button class="btn sm" style="font-size:10px;padding:2px 6px" onclick="poPanelEditCertItem('${o.nombre.replace(/'/g,"\\'")}',${ci})">✏️</button> <button class="btn sm" style="font-size:10px;padding:2px 6px;color:#c53727" onclick="poPanelDelCert('${o.nombre.replace(/'/g,"\\'")}',${ci})">🗑️</button></td>`:''}</tr>`}).join('')}</tbody></table>`:'<p style="color:#999">Sin certificados cargados</p>'}
         </div>
         ${can('panelobras')?`<div class="po-actions">
           <button class="btn sm primary" onclick="poPanelEditAvance('${o.nombre.replace(/'/g,"\\'")}',${avance})">📊 Avance</button>
           <button class="btn sm" onclick="poPanelAddCert('${o.nombre.replace(/'/g,"\\'")}')">📄 + Certificado</button>
+          <button class="btn sm" onclick="poPanelEditMonto('${o.nombre.replace(/'/g,"\\'")}')">💰 Monto Obra</button>
           <button class="btn sm" onclick="poPanelEditObs('${o.nombre.replace(/'/g,"\\'")}')">📝 Observaciones</button>
           <button class="btn sm" onclick="poPanelEditFechas('${o.nombre.replace(/'/g,"\\'")}')">📅 Fechas</button>
         </div>`:''}
@@ -7566,6 +7582,7 @@ function poPanelAddCert(obra){
   openModal(`<h3>📄 Nuevo Certificado</h3><p><strong>${obra}</strong></p>
     <div class="fgrid">
       <div class="field"><label>N° Certificado</label><input id="po-cert-nro" placeholder="Ej: CERT-001"></div>
+      <div class="field"><label>Monto ($)</label><input id="po-cert-monto" type="number" min="0" step="1" placeholder="Ej: 500000"></div>
       <div class="field"><label>Estado</label><select id="po-cert-estado">
         <option value="pendiente">⏳ Pendiente</option>
         <option value="presentado">📤 Presentado</option>
@@ -7578,8 +7595,9 @@ function poPanelSaveNewCert(obra){
   const nro=document.getElementById('po-cert-nro').value.trim();
   if(!nro){toast('Ingresá un número de certificado','err');return}
   const estado=document.getElementById('po-cert-estado').value;
+  const monto=parseFloat(document.getElementById('po-cert-monto').value)||0;
   const certs=_poCertsGet(obra);
-  certs.push({nro,estado});
+  certs.push({nro,estado,monto});
   poPanelSavePD(obra,{certificados:certs});
   closeModal();toast('✔ Certificado '+nro+' agregado');go('panelobras');
 }
@@ -7589,6 +7607,7 @@ function poPanelEditCertItem(obra,idx){
   openModal(`<h3>✏️ Editar Certificado</h3><p><strong>${obra}</strong></p>
     <div class="fgrid">
       <div class="field"><label>N° Certificado</label><input id="po-cert-nro" value="${esc(c.nro)}"></div>
+      <div class="field"><label>Monto ($)</label><input id="po-cert-monto" type="number" min="0" step="1" value="${c.monto||0}"></div>
       <div class="field"><label>Estado</label><select id="po-cert-estado">
         <option value="pendiente"${c.estado==='pendiente'?' selected':''}>⏳ Pendiente</option>
         <option value="presentado"${c.estado==='presentado'?' selected':''}>📤 Presentado</option>
@@ -7601,8 +7620,9 @@ function poPanelUpdateCert(obra,idx){
   const nro=document.getElementById('po-cert-nro').value.trim();
   if(!nro){toast('Ingresá un número de certificado','err');return}
   const estado=document.getElementById('po-cert-estado').value;
+  const monto=parseFloat(document.getElementById('po-cert-monto').value)||0;
   const certs=_poCertsGet(obra);
-  if(certs[idx]){certs[idx]={nro,estado}}
+  if(certs[idx]){certs[idx]={nro,estado,monto}}
   poPanelSavePD(obra,{certificados:certs});
   closeModal();toast('✔ Certificado actualizado');go('panelobras');
 }
@@ -7612,6 +7632,19 @@ function poPanelDelCert(obra,idx){
   certs.splice(idx,1);
   poPanelSavePD(obra,{certificados:certs});
   toast('Certificado eliminado');go('panelobras');
+}
+function poPanelEditMonto(obra){
+  const pd=poPanelGetPD(obra);
+  openModal(`<h3>💰 Monto Inicial de Obra</h3><p><strong>${obra}</strong></p>
+    <div class="fgrid">
+      <div class="field"><label>Valor de la obra ($)</label><input id="po-monto-ini" type="number" min="0" step="1" value="${pd.montoInicial||0}" placeholder="Ej: 5000000"></div>
+    </div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveMonto('${obra.replace(/'/g,"\\'")}')">💾 Guardar</button></div>`);
+}
+function poPanelSaveMonto(obra){
+  const v=parseFloat(document.getElementById('po-monto-ini').value)||0;
+  poPanelSavePD(obra,{montoInicial:v});
+  closeModal();toast('✔ Monto inicial guardado');go('panelobras');
 }
 function poPanelEditObs(obra){
   const pd=poPanelGetPD(obra);
