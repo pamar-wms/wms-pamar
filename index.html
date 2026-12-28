@@ -7383,7 +7383,7 @@ SCREENS.panelobras=function(){
 
   html+=`<div class="po-card"><div class="po-card-head">📋 Obras en Seguimiento</div>
   <div style="overflow-x:auto"><table class="po-tbl"><thead><tr>
-    <th></th><th>Obra</th><th>Área</th><th>Estado</th><th>Avance Obra</th><th>Materiales</th><th>Plazo</th><th>Certificados</th>
+    <th></th><th>Obra</th><th>Plazo</th><th>Área</th><th>Estado</th><th>Avance Obra</th><th>Materiales</th><th>Certificados</th>
   </tr></thead><tbody>`;
 
   obras.forEach(o=>{
@@ -7411,26 +7411,26 @@ SCREENS.panelobras=function(){
     else{certHtml=`<span style="font-size:12px;font-weight:600;${certAprobados===certTotal?'color:#2e7d32':'color:#e65100'}">${certAprobados}/${certTotal} ${certAprobados===certTotal?'✔':'⏳'}</span>`}
 
     /* Plazo — calcular días restantes para tabla */
-    let plazoHtml='<span style="color:#999;font-size:11px">—</span>';
+    let plazoHtml='<span style="color:#999;font-size:12px">Sin fechas</span>';
     if(pd.fechaInicio&&pd.fechaFin){
       const _hoy=new Date();_hoy.setHours(0,0,0,0);
       const _ff=new Date(pd.fechaFin+'T00:00:00');
       const _dRest=Math.round((_ff-_hoy)/(86400000));
-      if(_dRest<0) plazoHtml='<span style="font-size:12px;font-weight:700;color:#c0392b">⚠️ Vencida</span>';
-      else if(_dRest===0) plazoHtml='<span style="font-size:12px;font-weight:700;color:#e67e22">Hoy</span>';
-      else if(_dRest<=7) plazoHtml='<span style="font-size:12px;font-weight:700;color:#e67e22">'+_dRest+' días</span>';
-      else if(_dRest<=30) plazoHtml='<span style="font-size:12px;font-weight:600;color:#f39c12">'+_dRest+' días</span>';
-      else plazoHtml='<span style="font-size:12px;font-weight:600;color:#27ae60">'+_dRest+' días</span>';
+      if(_dRest<0) plazoHtml='<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;background:#c0392b">⚠️ Vencida '+Math.abs(_dRest)+'d</span>';
+      else if(_dRest===0) plazoHtml='<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;background:#e67e22">Hoy</span>';
+      else if(_dRest<=7) plazoHtml='<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;background:#e67e22">'+_dRest+' días</span>';
+      else if(_dRest<=30) plazoHtml='<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;background:#f39c12">'+_dRest+' días</span>';
+      else plazoHtml='<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;background:#27ae60">'+_dRest+' días</span>';
     }
 
     html+=`<tr class="po-row" onclick="poPanelToggle('po-det-${o.id}',this)">
       <td><span class="po-chevron">▶</span></td>
       <td><strong>${o.nombre}</strong></td>
+      <td>${plazoHtml}</td>
       <td>${o.area}</td>
       <td><span class="badge ${o.estado==='Activa'?'ok':'info'}">${o.estado}</span></td>
       <td>${poBarHtml(avance)}</td>
       <td>${poBarHtml(matPct)}</td>
-      <td>${plazoHtml}</td>
       <td>${certHtml}</td>
     </tr>
     <tr id="po-det-${o.id}" class="po-detail-row" style="display:none"><td colspan="8">
@@ -7477,7 +7477,7 @@ SCREENS.panelobras=function(){
                 </div>
               </div>
               <p style="margin:2px 0 6px;font-size:11px;color:#999;text-align:center">Plazo total: ${totalDias} días</p>
-              ${poBarHtml(pctTiempo,'100%')}
+              ${poBarHtml(pctTiempo,'100%',true)}
               <p style="margin:6px 0 0;font-size:12px;text-align:center">${tagRest}</p>`;
           })()}
         </div>
@@ -7524,10 +7524,10 @@ function poBarColor(pct){
   }
   return `rgb(${r},${g},${b})`;
 }
-function poBarHtml(pct,minW){
+function poBarHtml(pct,minW,hideLabel){
   const w=Math.min(pct,100);
   const mw=minW||'100px';
-  return `<div class="po-bar-bg" style="min-width:${mw}"><div class="po-bar-fill" style="width:${Math.max(w,8)}%;background:${poBarColor(pct)}">${pct}%</div></div>`;
+  return `<div class="po-bar-bg" style="min-width:${mw}"><div class="po-bar-fill" style="width:${Math.max(w,8)}%;background:${poBarColor(pct)}">${hideLabel?'':pct+'%'}</div></div>`;
 }
 function poPanelToggle(id,row){
   const det=document.getElementById(id);if(!det)return;
