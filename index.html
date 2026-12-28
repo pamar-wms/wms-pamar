@@ -7491,8 +7491,7 @@ SCREENS.panelobras=function(){
             if(!montoIni) return '<p style="color:#999">Sin monto inicial definido</p>'+(can('panelobras')?`<button class="btn sm" style="margin-top:6px" onclick="poPanelEditMonto('${o.nombre.replace(/'/g,"\\'")}')">💰 Definir monto</button>`:'');
             return `<p style="margin:6px 0;font-size:13px"><b>Valor de obra:</b> <span style="font-size:15px;font-weight:700;color:#1a237e">${fmtM(montoIni)}</span></p>
               <p style="margin:6px 0;font-size:13px"><b>Certificado acumulado:</b> <span style="font-size:15px;font-weight:700;color:#2e7d32">${fmtM(montoCert)}</span></p>
-              <p style="margin:6px 0;font-size:12px;color:#555"><b>Avance certificado:</b> ${pctMonto}%</p>
-              ${poBarHtml(pctMonto,'100%')}`;
+              ${poBarHtml(pctMonto,'100%',true)}`;
           })()}
         </div>
         <div class="po-detail-box" style="grid-column:1/-1"><h4>📄 Certificados (${certAprobados}/${certTotal})</h4>
