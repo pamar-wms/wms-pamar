@@ -408,6 +408,43 @@
   .toast.ok{background:var(--edenor)}
   .toast.err{background:#c53727}
   .toast.warn{background:#b07a00}
+
+  /* ── Panel de Control de Obras (ejecutivo) ── */
+  .po-header-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:8px}
+  .po-header-bar h2{margin:0;font-size:1.4rem;color:#1a252f}
+  .po-header-bar span{color:#7f8c8d;font-size:.85rem}
+  .po-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px}
+  .po-kpi{background:#fff;border-radius:10px;padding:18px 16px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:5px solid #bdc3c7;text-align:center;transition:transform .15s}
+  .po-kpi:hover{transform:translateY(-2px)}
+  .po-kpi.green{border-left-color:#27ae60}
+  .po-kpi.orange{border-left-color:#e67e22}
+  .po-kpi.blue{border-left-color:#2980b9}
+  .po-kpi.total{border-left-color:#34495e}
+  .po-kpi-num{font-size:2rem;font-weight:700;color:#2c3e50}
+  .po-kpi-label{font-size:.8rem;color:#7f8c8d;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+  .po-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);overflow:hidden;margin-bottom:18px}
+  .po-card-head{background:linear-gradient(135deg,#1a472a 0%,#2d6a4f 100%);color:#fff;padding:14px 18px;font-weight:600;font-size:1rem;display:flex;align-items:center;gap:8px}
+  .po-tbl{width:100%;border-collapse:collapse;font-size:.88rem}
+  .po-tbl thead th{background:#f0f4f0;color:#2c3e50;padding:10px 12px;text-align:left;font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.3px;border-bottom:2px solid #d5e8d4}
+  .po-tbl tbody td{padding:10px 12px;border-bottom:1px solid #ecf0f1;vertical-align:middle}
+  .po-tbl tbody tr.po-row{cursor:pointer;transition:background .12s}
+  .po-tbl tbody tr.po-row:hover{background:#f8faf8}
+  .po-bar-bg{background:#ecf0f1;border-radius:4px;height:8px;overflow:hidden;min-width:80px;position:relative}
+  .po-bar-fill{height:100%;border-radius:4px;font-size:.65rem;color:#fff;display:flex;align-items:center;justify-content:center;min-width:28px;transition:width .3s}
+  .po-chevron{display:inline-block;transition:transform .2s;font-size:.7rem;color:#95a5a6;margin-right:4px}
+  .po-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:16px;background:#fafcfa}
+  .po-detail-box{background:#fff;border-radius:8px;padding:14px;border:1px solid #e8f0e8}
+  .po-detail-box h4{margin:0 0 8px;font-size:.85rem;color:#2d6a4f}
+  .po-detail-box p{margin:4px 0;font-size:.82rem;color:#555}
+  .po-cert-ok{color:#27ae60;font-weight:600;font-size:.82rem}
+  .po-cert-pend{color:#e67e22;font-weight:600;font-size:.82rem}
+  .po-obs-text{background:#fef9f0;border-left:3px solid #f39c12;padding:8px 12px;border-radius:4px;font-size:.82rem;color:#666;margin-top:4px}
+  .po-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;grid-column:1/-1}
+  .po-legend{display:flex;gap:16px;justify-content:center;padding:12px;font-size:.78rem;color:#7f8c8d;flex-wrap:wrap}
+  .po-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+  .po-empty{text-align:center;padding:60px 20px;color:#bdc3c7;font-size:1.1rem}
+  @media(max-width:600px){.po-kpis{grid-template-columns:1fr 1fr}.po-detail{grid-template-columns:1fr}}
+
   @keyframes slideIn{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
 
   /* Searchable combo in modal */
@@ -598,7 +635,7 @@ const SP={
   TABLES:['materiales','areas','regiones','supervisores','cuadrillas','obras','sectores',
     'proveedores','ingresos','despachos','devoluciones','traspasos','traspcontra',
     'solicitudes','usuarios','reservas','medidores','movmedidores','config',
-    'notificaciones','consultas','remitosMed','remitosDev','pendMedDespachos'],
+    'notificaciones','consultas','remitosMed','remitosDev','pendMedDespachos','obra_panel_data'],
 
   _initialized:false,
   async _waitMsal(maxWait){
@@ -1567,7 +1604,7 @@ function seed(){
   DB.save('traspcontra',[]);
   DB.save('solicitudes',[]);
 
-  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro'];
+  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro','panelobras'];
   DB.save('usuarios',[
     {id:1,nombre:'Guillermo',email:'guillenille@gmail.com',usuario:'guillermo',clave:'admin123',rol:'super',activo:true,permisos:permAll}
   ]);
@@ -1585,10 +1622,10 @@ function seed(){
 
 /* Migración: agrega permisos a usuarios existentes que no lo tengan */
 function migratePermisos(){
-  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro'];
+  const permAll=['materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','reservas','ingresos','despachos','devoluciones','validardev','traspasos','traspcontra','solicitudes','nuevasol','missol','stockfull','movobra','consultalibre','usuarios','aprobardime','aprobarmant','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','editmaestro','panelobras'];
   const permOp=['reservas','ingresos','despachos','devoluciones','traspasos','traspcontra','solicitudes','stockfull','movobra','medidores','medingreso','medsalida','meddevol','medconsulta'];
   const permSup=['nuevasol','missol'];
-  const permJefeDep=['reservas','ingresos','despachos','devoluciones','traspasos','traspcontra','solicitudes','stockfull','movobra','consultalibre','materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto'];
+  const permJefeDep=['reservas','ingresos','despachos','devoluciones','traspasos','traspcontra','solicitudes','stockfull','movobra','consultalibre','materiales','cuadrillas','supervisores','obras','sectores','proveedores','areas','regiones','medidores','medingreso','medsalida','meddevol','medconsulta','editarlisto','panelobras'];
   const permAdmin=['consultalibre','stockfull','movobra','medconsulta'];
   const users=DB.getAll('usuarios');
   let changed=false;
@@ -2008,6 +2045,32 @@ function migratePermisos(){
     }
     localStorage.setItem('wms_mig_v27','1');
   }
+
+  /* v28 – agregar permiso panelobras a super/gerencial/admin/jefedep */
+  if(!localStorage.getItem('wms_mig_v28')){
+    try{
+      const raw=localStorage.getItem('wms_usuarios');
+      if(raw){
+        const arr=JSON.parse(raw);
+        if(Array.isArray(arr)){
+          let changed=false;
+          arr.forEach(u=>{
+            if(!u||!u.rol)return;
+            const r=u.rol;
+            if(['super','gerencial','admin','jefedep'].includes(r)){
+              if(!Array.isArray(u.permisos))u.permisos=[];
+              if(!u.permisos.includes('panelobras')){u.permisos.push('panelobras');changed=true;}
+            }
+          });
+          if(changed)localStorage.setItem('wms_usuarios',JSON.stringify(arr));
+        }
+      }
+      localStorage.setItem('wms_mig_v28','1');
+    }catch(e){
+      console.warn('Migración v28 falló, se omite:',e);
+      localStorage.setItem('wms_mig_v28','1');
+    }
+  }
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -2057,6 +2120,9 @@ const PERM_MODULES=[
     {id:'medsalida',label:'Salida de medidores',icon:'📤'},
     {id:'meddevol',label:'Devolución de medidores',icon:'🔄'},
     {id:'medconsulta',label:'Consulta de medidores',icon:'🔍'}
+  ]},
+  {group:'Panel',items:[
+    {id:'panelobras',label:'Panel de control de obras',icon:'📊'}
   ]},
   {group:'Edición',items:[
     {id:'editarops',label:'Editar/eliminar operaciones',icon:'✏️'}
@@ -2133,6 +2199,9 @@ const NAV_ITEMS=[
     {id:'medingreso',icon:'📥',label:'Ingreso medidores'},
     {id:'medsalida',icon:'📤',label:'Salida medidores'},
     {id:'meddevol',icon:'↩️',label:'Devolución medidores'}
+  ]},
+  {group:'Panel',items:[
+    {id:'panelobras',icon:'📊',label:'Panel de obras',perm:'panelobras'}
   ]},
   {group:'Consultas',items:[
     {id:'stockfull',icon:'📊',label:'Stock completo'},
@@ -2885,11 +2954,12 @@ function addObra(){
       <div class="field cond show" id="o-gra-f"><label>Grafo</label><input id="o-grafo" placeholder="700000..."></div>
       <div class="field"><label>Inspector</label><input id="o-inspector" placeholder="Texto libre"></div>
       <div class="field"><label>Estado</label><select id="o-estado"><option>Activa</option><option>Finalizada</option></select></div>
+      <div class="field wide"><label><input type="checkbox" id="o-panel" checked> Seguir en Panel de Control</label></div>
     </div>
     <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveObra()">💾 Guardar</button></div>`);
 }
 function saveObra(editId){
-  const d={nombre:document.getElementById('o-nombre').value.trim(),area:document.getElementById('o-area').value,region:document.getElementById('o-region').value,pep:(document.getElementById('o-pep')||{}).value||'',pedido:(document.getElementById('o-pedido')||{}).value||'',grafo:(document.getElementById('o-grafo')||{}).value||'',inspector:(document.getElementById('o-inspector')||{}).value||'',estado:document.getElementById('o-estado').value};
+  const d={nombre:document.getElementById('o-nombre').value.trim(),area:document.getElementById('o-area').value,region:document.getElementById('o-region').value,pep:(document.getElementById('o-pep')||{}).value||'',pedido:(document.getElementById('o-pedido')||{}).value||'',grafo:(document.getElementById('o-grafo')||{}).value||'',inspector:(document.getElementById('o-inspector')||{}).value||'',estado:document.getElementById('o-estado').value,seguimientoPanel:document.getElementById('o-panel').checked};
   if(!d.nombre){toast('El nombre es obligatorio','err');return}
   if(editId){
     const old=DB.get('obras',editId);
@@ -2924,6 +2994,7 @@ function editObra(id){
       <div class="field cond ${['Mantenimiento','Obra y Distribución'].includes(r.area)?'show':''}" id="o-gra-f"><label>Grafo</label><input id="o-grafo" value="${r.grafo||''}"></div>
       <div class="field"><label>Inspector</label><input id="o-inspector" value="${r.inspector||''}"></div>
       <div class="field"><label>Estado</label><select id="o-estado">${['Activa','Finalizada'].map(e=>`<option${e===r.estado?' selected':''}>${e}</option>`).join('')}</select></div>
+      <div class="field wide"><label><input type="checkbox" id="o-panel"${r.seguimientoPanel!==false?' checked':''}> Seguir en Panel de Control</label></div>
     </div>
     <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveObra(${id})">💾 Guardar</button></div>`);
 }
@@ -7263,6 +7334,163 @@ function qlLoad(qid){
   document.querySelectorAll('.ql-col').forEach(c=>c.checked=st.cols.includes(c.value));
   document.getElementById('ql-group').value=st.group||'';document.getElementById('ql-sort').value=st.sort;document.getElementById('ql-dir').value=st.dir;document.getElementById('ql-limit').value=st.limit||'0';
   runConsulta();toast('Consulta cargada: '+q.nombre);
+}
+
+/* ══════════════════════════════════════════════════════════
+   PANEL DE CONTROL DE OBRAS
+   ══════════════════════════════════════════════════════════ */
+SCREENS.panelobras=function(){
+  if(!can('panelobras')){toast('Sin permiso','err');return go('home');}
+  const obras=DB.getAll('obras').filter(o=>o.seguimientoPanel!==false&&['Obra y Distribución','Mantenimiento'].includes(o.area));
+  const panelData=DB.getAll('obra_panel_data');
+  const getPD=n=>{const norm=_normObra(n);return panelData.find(p=>_normObra(p.obra)===norm)||{};};
+
+  const activas=obras.filter(o=>o.estado==='Activa');
+  const finalizadas=obras.filter(o=>o.estado==='Finalizada');
+  const conObs=obras.filter(o=>{const pd=getPD(o.nombre);return pd.observaciones&&pd.observaciones.trim();});
+
+  let html=`<div class="po-header-bar"><h2>📊 Panel de Control de Obras</h2><span>${new Date().toLocaleDateString('es-AR')}</span></div>`;
+
+  html+=`<div class="po-kpis">
+    <div class="po-kpi green"><div class="po-kpi-num">${activas.length}</div><div class="po-kpi-label">Activas</div></div>
+    <div class="po-kpi orange"><div class="po-kpi-num">${finalizadas.length}</div><div class="po-kpi-label">Finalizadas</div></div>
+    <div class="po-kpi blue"><div class="po-kpi-num">${conObs.length}</div><div class="po-kpi-label">Con Observaciones</div></div>
+    <div class="po-kpi total"><div class="po-kpi-num">${obras.length}</div><div class="po-kpi-label">Total en Panel</div></div>
+  </div>`;
+
+  if(!obras.length){
+    html+=`<div class="po-empty">📋<br>No hay obras en seguimiento.<br><small>Active "Seguir en Panel" al crear o editar una obra.</small></div>`;
+    document.getElementById('content').innerHTML=html;return;
+  }
+
+  html+=`<div class="po-card"><div class="po-card-head">📋 Obras en Seguimiento</div>
+  <div style="overflow-x:auto"><table class="po-tbl"><thead><tr>
+    <th></th><th>Obra</th><th>Área</th><th>Estado</th><th>Avance Obra</th><th>Materiales</th><th>Certificados</th>
+  </tr></thead><tbody>`;
+
+  obras.forEach(o=>{
+    const pd=getPD(o.nombre);
+    const avance=pd.avancePct||0;
+    let matPct=0;
+    const res=getReservaObra(o.nombre);
+    if(res&&res.items&&res.items.length){
+      const despObra=DB.getAll('despachos').filter(d=>_normObra(d.obra)===_normObra(o.nombre));
+      let totalRes=0,totalDesp=0;
+      (res.items||[]).forEach(it=>{
+        totalRes+=it.cantidad||0;
+        const yaDesp=despObra.reduce((s,d)=>s+(d.items||[]).filter(x=>String(x.matricula)===String(it.matricula)).reduce((ss,x)=>ss+x.cantidad,0),0);
+        totalDesp+=yaDesp;
+      });
+      matPct=totalRes>0?Math.round(totalDesp/totalRes*100):0;
+    }
+    const cert=pd.certificado||'pendiente';
+    const certCls=cert==='ok'?'po-cert-ok':'po-cert-pend';
+    const certTxt=cert==='ok'?'✔ Certificado':'⏳ Pendiente';
+
+    html+=`<tr class="po-row" onclick="poPanelToggle('po-det-${o.id}',this)">
+      <td><span class="po-chevron">▶</span></td>
+      <td><strong>${o.nombre}</strong></td>
+      <td>${o.area}</td>
+      <td><span class="badge ${o.estado==='Activa'?'ok':'info'}">${o.estado}</span></td>
+      <td><div class="po-bar-bg"><div class="po-bar-fill" style="width:${Math.min(avance,100)}%;background:${avance>=100?'#27ae60':avance>=50?'#f39c12':'#e74c3c'}">${avance}%</div></div></td>
+      <td><div class="po-bar-bg"><div class="po-bar-fill" style="width:${Math.min(matPct,100)}%;background:${matPct>=100?'#27ae60':matPct>=50?'#2980b9':'#95a5a6'}">${matPct}%</div></div></td>
+      <td><span class="${certCls}">${certTxt}</span></td>
+    </tr>
+    <tr id="po-det-${o.id}" class="po-detail-row" style="display:none"><td colspan="7">
+      <div class="po-detail">
+        <div class="po-detail-box"><h4>📐 Datos de Obra</h4>
+          <p><b>Región:</b> ${o.region||'-'}</p>
+          <p><b>Inspector:</b> ${o.inspector||'-'}</p>
+          <p><b>PEP:</b> ${o.pep||'-'}</p>
+          <p><b>Grafo:</b> ${o.grafo||'-'}</p>
+        </div>
+        <div class="po-detail-box"><h4>📦 Materiales (${matPct}%)</h4>
+          <div class="po-bar-bg" style="height:12px"><div class="po-bar-fill" style="width:${Math.min(matPct,100)}%;background:#2980b9">${matPct}%</div></div>
+          <p style="margin-top:6px"><small>Calculado automáticamente desde reservas y despachos</small></p>
+        </div>
+        <div class="po-detail-box"><h4>📝 Observaciones</h4>
+          ${pd.observaciones?`<div class="po-obs-text">${pd.observaciones}</div>`:'<p style="color:#999">Sin observaciones</p>'}
+        </div>
+        <div class="po-detail-box"><h4>📅 Fechas</h4>
+          <p><b>Inicio:</b> ${pd.fechaInicio||'No definida'}</p>
+          <p><b>Fin estimada:</b> ${pd.fechaFin||'No definida'}</p>
+        </div>
+        ${can('panelobras')?`<div class="po-actions">
+          <button class="btn sm primary" onclick="poPanelEditAvance('${o.nombre.replace(/'/g,"\\'")}',${avance})">📊 Avance</button>
+          <button class="btn sm" onclick="poPanelEditCert('${o.nombre.replace(/'/g,"\\'")}','${cert}')">📄 Certificado</button>
+          <button class="btn sm" onclick="poPanelEditObs('${o.nombre.replace(/'/g,"\\'")}')">📝 Observaciones</button>
+          <button class="btn sm" onclick="poPanelEditFechas('${o.nombre.replace(/'/g,"\\'")}')">📅 Fechas</button>
+        </div>`:''}
+      </div>
+    </td></tr>`;
+  });
+
+  html+=`</tbody></table></div></div>`;
+  html+=`<div class="po-legend">
+    <span><span class="po-dot" style="background:#27ae60"></span> ≥100%</span>
+    <span><span class="po-dot" style="background:#f39c12"></span> 50-99%</span>
+    <span><span class="po-dot" style="background:#e74c3c"></span> &lt;50%</span>
+  </div>`;
+  document.getElementById('content').innerHTML=html;
+};
+
+function poPanelToggle(id,row){
+  const det=document.getElementById(id);if(!det)return;
+  const open=det.style.display!=='none';
+  det.style.display=open?'none':'table-row';
+  const chev=row.querySelector('.po-chevron');
+  if(chev)chev.textContent=open?'▶':'▼';
+}
+function poPanelGetPD(obraNombre){
+  const all=DB.getAll('obra_panel_data');
+  return all.find(p=>_normObra(p.obra)===_normObra(obraNombre));
+}
+function poPanelSavePD(obraNombre,fields){
+  const existing=poPanelGetPD(obraNombre);
+  if(existing){DB.update('obra_panel_data',existing.id,Object.assign(existing,fields));}
+  else{DB.add('obra_panel_data',Object.assign({obra:obraNombre},fields));}
+}
+function poPanelEditAvance(obra,current){
+  openModal(`<h3>📊 Avance de Obra</h3><p><strong>${obra}</strong></p>
+    <div class="fgrid"><div class="field"><label>Avance (%)</label><input type="number" id="po-av" min="0" max="100" value="${current}"></div></div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveAvance('${obra.replace(/'/g,"\\'")}')">💾 Guardar</button></div>`);
+}
+function poPanelSaveAvance(obra){
+  const v=parseInt(document.getElementById('po-av').value)||0;
+  poPanelSavePD(obra,{avancePct:Math.max(0,Math.min(100,v))});
+  closeModal();toast('Avance actualizado');go('panelobras');
+}
+function poPanelEditCert(obra,current){
+  openModal(`<h3>📄 Certificado</h3><p><strong>${obra}</strong></p>
+    <div class="fgrid"><div class="field"><label>Estado</label><select id="po-cert"><option value="pendiente"${current!=='ok'?' selected':''}>Pendiente</option><option value="ok"${current==='ok'?' selected':''}>Certificado</option></select></div></div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveCert('${obra.replace(/'/g,"\\'")}')">💾 Guardar</button></div>`);
+}
+function poPanelSaveCert(obra){
+  poPanelSavePD(obra,{certificado:document.getElementById('po-cert').value});
+  closeModal();toast('Certificado actualizado');go('panelobras');
+}
+function poPanelEditObs(obra){
+  const pd=poPanelGetPD(obra);
+  openModal(`<h3>📝 Observaciones</h3><p><strong>${obra}</strong></p>
+    <div class="fgrid"><div class="field wide"><label>Observaciones</label><textarea id="po-obs" rows="4" style="width:100%">${pd&&pd.observaciones?pd.observaciones:''}</textarea></div></div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveObs('${obra.replace(/'/g,"\\'")}')">💾 Guardar</button></div>`);
+}
+function poPanelSaveObs(obra){
+  poPanelSavePD(obra,{observaciones:document.getElementById('po-obs').value.trim()});
+  closeModal();toast('Observaciones actualizadas');go('panelobras');
+}
+function poPanelEditFechas(obra){
+  const pd=poPanelGetPD(obra);
+  openModal(`<h3>📅 Fechas de Obra</h3><p><strong>${obra}</strong></p>
+    <div class="fgrid">
+      <div class="field"><label>Fecha inicio</label><input type="date" id="po-fi" value="${pd&&pd.fechaInicio?pd.fechaInicio:''}"></div>
+      <div class="field"><label>Fecha fin estimada</label><input type="date" id="po-ff" value="${pd&&pd.fechaFin?pd.fechaFin:''}"></div>
+    </div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="poPanelSaveFechas('${obra.replace(/'/g,"\\'")}')">💾 Guardar</button></div>`);
+}
+function poPanelSaveFechas(obra){
+  poPanelSavePD(obra,{fechaInicio:document.getElementById('po-fi').value,fechaFin:document.getElementById('po-ff').value});
+  closeModal();toast('Fechas actualizadas');go('panelobras');
 }
 
 /* ══════════════════════════════════════════════════════════
