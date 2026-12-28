@@ -7427,9 +7427,9 @@ SCREENS.panelobras=function(){
           <p><b>PEP:</b> ${o.pep||'-'}</p>
           <p><b>Grafo:</b> ${o.grafo||'-'}</p>
         </div>
-        <div class="po-detail-box"><h4>📦 Materiales (${matPct}%)</h4>
-          ${poBarHtml(matPct,'100%')}
-          <p style="margin-top:6px"><small>Calculado automáticamente desde reservas y despachos</small></p>
+        <div class="po-detail-box"><h4>🏗️ Avance de Obra (${avance}%)</h4>
+          ${poBarHtml(avance,'100%')}
+          <p style="margin-top:6px"><small>Definido manualmente por el responsable</small></p>
         </div>
         <div class="po-detail-box"><h4>📝 Observaciones</h4>
           ${pd.observaciones?`<div class="po-obs-text">${pd.observaciones}</div>`:'<p style="color:#999">Sin observaciones</p>'}
