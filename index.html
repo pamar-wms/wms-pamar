@@ -7340,7 +7340,7 @@ function qlLoad(qid){
    PANEL DE CONTROL DE OBRAS
    ══════════════════════════════════════════════════════════ */
 SCREENS.panelobras=function(){
-  if(!can('panelobras')){toast('Sin permiso','err');return go('home');}
+  if(!can('panelobras')){toast('Sin permiso','err');go('home');return '';}
   const obras=DB.getAll('obras').filter(o=>o.seguimientoPanel!==false&&['Obra y Distribución','Mantenimiento'].includes(o.area));
   const panelData=DB.getAll('obra_panel_data');
   const getPD=n=>{const norm=_normObra(n);return panelData.find(p=>_normObra(p.obra)===norm)||{};};
@@ -7359,8 +7359,7 @@ SCREENS.panelobras=function(){
   </div>`;
 
   if(!obras.length){
-    html+=`<div class="po-empty">📋<br>No hay obras en seguimiento.<br><small>Active "Seguir en Panel" al crear o editar una obra.</small></div>`;
-    document.getElementById('content').innerHTML=html;return;
+    return html+`<div class="po-empty">📋<br>No hay obras en seguimiento.<br><small>Active "Seguir en Panel" al crear o editar una obra.</small></div>`;
   }
 
   html+=`<div class="po-card"><div class="po-card-head">📋 Obras en Seguimiento</div>
@@ -7431,7 +7430,7 @@ SCREENS.panelobras=function(){
     <span><span class="po-dot" style="background:#f39c12"></span> 50-99%</span>
     <span><span class="po-dot" style="background:#e74c3c"></span> &lt;50%</span>
   </div>`;
-  document.getElementById('content').innerHTML=html;
+  return html;
 };
 
 function poPanelToggle(id,row){
