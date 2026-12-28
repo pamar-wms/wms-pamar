@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WMS PAMAR — Ingeniería y Construcciones</title>
 <script src="msal-browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
 <style>
   :root{
     --ink:#0f1f17; --steel:#1A3D27; --edenor:#25573A; --edenor-lt:#dce8df;
@@ -7506,6 +7507,7 @@ SCREENS.panelobras=function(){
           <button class="btn sm" onclick="poPanelEditMonto('${o.nombre.replace(/'/g,"\\'")}')">💰 Monto Obra</button>
           <button class="btn sm" onclick="poPanelEditObs('${o.nombre.replace(/'/g,"\\'")}')">📝 Observaciones</button>
           <button class="btn sm" onclick="poPanelEditFechas('${o.nombre.replace(/'/g,"\\'")}')">📅 Fechas</button>
+          <button class="btn sm" style="background:#8e44ad;color:#fff" onclick="poPanelPDF('${o.nombre.replace(/'/g,"\\'")}')">📄 Informe PDF</button>
         </div>`:''}
       </div>
     </td></tr>`;
@@ -7644,6 +7646,140 @@ function poPanelSaveMonto(obra){
   const v=parseFloat(document.getElementById('po-monto-ini').value)||0;
   poPanelSavePD(obra,{montoInicial:v});
   closeModal();toast('✔ Monto inicial guardado');go('panelobras');
+}
+function poPanelPDF(obra){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF('p','mm','a4');
+  const pd=poPanelGetPD(obra);
+  const avance=pd.avancePct||0;
+  const certs=_poCertsGet(obra);
+  const montoIni=pd.montoInicial||0;
+  const montoCert=certs.reduce((s,c)=>s+(c.monto||0),0);
+  const fmtM=v=>'$ '+v.toLocaleString('es-AR');
+  const hoy=new Date().toLocaleDateString('es-AR');
+  const o=DB.getAll('obras').find(x=>_normObra(x.nombre)===_normObra(obra));
+
+  /* — Encabezado — */
+  doc.setFillColor(37,87,58);doc.rect(0,0,210,32,'F');
+  doc.setTextColor(255);doc.setFontSize(18);doc.setFont('helvetica','bold');
+  doc.text('PAMAR — Informe de Obra',105,14,{align:'center'});
+  doc.setFontSize(10);doc.setFont('helvetica','normal');
+  doc.text(`Generado: ${hoy}`,105,22,{align:'center'});
+
+  /* — Datos de obra — */
+  let y=42;
+  doc.setTextColor(30);doc.setFontSize(14);doc.setFont('helvetica','bold');
+  doc.text(obra,14,y);y+=8;
+  doc.setFontSize(10);doc.setFont('helvetica','normal');
+  if(o){
+    if(o.area)  {doc.text(`Área: ${o.area}`,14,y);y+=5;}
+    if(o.region){doc.text(`Región: ${o.region}`,14,y);y+=5;}
+    if(o.inspector){doc.text(`Inspector: ${o.inspector}`,14,y);y+=5;}
+    if(o.pep)  {doc.text(`PEP: ${o.pep}`,14,y);y+=5;}
+    if(o.grafo){doc.text(`Grafo: ${o.grafo}`,14,y);y+=5;}
+  }
+  if(pd.fechaInicio){doc.text(`Fecha inicio: ${pd.fechaInicio}`,14,y);y+=5;}
+  if(pd.fechaFin){doc.text(`Fecha fin estimada: ${pd.fechaFin}`,14,y);y+=5;}
+  if(pd.fechaInicio&&pd.fechaFin){
+    const fi=new Date(pd.fechaInicio+'T00:00:00'),ff=new Date(pd.fechaFin+'T00:00:00');
+    const totalD=Math.ceil((ff-fi)/(864e5));
+    const hoyD=new Date();hoyD.setHours(0,0,0,0);
+    const transc=Math.max(0,Math.ceil((hoyD-fi)/(864e5)));
+    const rest=Math.max(0,totalD-transc);
+    doc.text(`Plazo total: ${totalD} días | Transcurridos: ${transc} | Restantes: ${rest}`,14,y);y+=5;
+  }
+  if(pd.observaciones){doc.text(`Observaciones: ${pd.observaciones}`,14,y);y+=5;}
+
+  /* — Gráfico torta Avance de Obra — */
+  y+=6;
+  doc.setFontSize(12);doc.setFont('helvetica','bold');
+  doc.text('Avance de Obra',14,y);y+=8;
+
+  const cx=50,cy=y+28,r=22;
+  // Parte completada
+  const startAng=-Math.PI/2;
+  const endAng=startAng+(avance/100)*2*Math.PI;
+  // Fondo gris (restante)
+  doc.setFillColor(220,220,220);
+  _pdfPieSlice(doc,cx,cy,r,endAng,startAng+2*Math.PI);
+  // Avance coloreado
+  const col=_pdfAvColor(avance);
+  doc.setFillColor(col[0],col[1],col[2]);
+  _pdfPieSlice(doc,cx,cy,r,startAng,endAng);
+  // Centro blanco (dona)
+  doc.setFillColor(255);doc.circle(cx,cy,12,'F');
+  // Texto centro
+  doc.setFontSize(14);doc.setFont('helvetica','bold');doc.setTextColor(30);
+  doc.text(`${avance}%`,cx,cy+2,{align:'center'});
+
+  // Leyenda
+  doc.setFontSize(9);doc.setFont('helvetica','normal');
+  doc.setFillColor(col[0],col[1],col[2]);doc.rect(80,cy-10,4,4,'F');
+  doc.text(`Avance: ${avance}%`,86,cy-7);
+  doc.setFillColor(220,220,220);doc.rect(80,cy-3,4,4,'F');
+  doc.text(`Restante: ${100-avance}%`,86,cy);
+
+  y=cy+r+10;
+
+  /* — Montos — */
+  y+=4;
+  doc.setFontSize(12);doc.setFont('helvetica','bold');doc.setTextColor(30);
+  doc.text('Montos',14,y);y+=7;
+  doc.setFontSize(10);doc.setFont('helvetica','normal');
+  doc.text(`Valor de obra: ${montoIni?fmtM(montoIni):'No definido'}`,14,y);y+=5;
+  doc.text(`Certificado acumulado: ${fmtM(montoCert)}`,14,y);y+=5;
+  if(montoIni>0){
+    const pct=Math.round(montoCert/montoIni*100);
+    doc.text(`Avance certificado: ${pct}%`,14,y);y+=5;
+  }
+
+  /* — Tabla certificados — */
+  if(certs.length){
+    y+=4;
+    doc.setFontSize(12);doc.setFont('helvetica','bold');
+    doc.text(`Certificados (${certs.length})`,14,y);y+=7;
+    // Header
+    doc.setFillColor(37,87,58);doc.rect(14,y-4,182,7,'F');
+    doc.setTextColor(255);doc.setFontSize(9);doc.setFont('helvetica','bold');
+    doc.text('N°',16,y);doc.text('Monto',70,y);doc.text('Estado',130,y);y+=6;
+    doc.setTextColor(30);doc.setFont('helvetica','normal');
+    certs.forEach(c=>{
+      if(y>270){doc.addPage();y=20;}
+      doc.text(c.nro||'—',16,y);
+      doc.text(c.monto?fmtM(c.monto):'—',70,y);
+      doc.text((c.estado||'pendiente').charAt(0).toUpperCase()+(c.estado||'pendiente').slice(1),130,y);
+      y+=5;
+    });
+  }
+
+  /* — Pie de página — */
+  doc.setFontSize(8);doc.setTextColor(150);
+  doc.text('WMS PAMAR — Sistema de Gestión de Depósito',105,290,{align:'center'});
+
+  doc.save(`Informe_${obra.replace(/[^a-zA-Z0-9]/g,'_')}.pdf`);
+  toast('✔ PDF generado');
+}
+/* Helpers PDF */
+function _pdfPieSlice(doc,cx,cy,r,startA,endA){
+  if(Math.abs(endA-startA)<0.01)return;
+  const steps=Math.max(20,Math.round(Math.abs(endA-startA)*20));
+  const pts=[[cx,cy]];
+  for(let i=0;i<=steps;i++){
+    const a=startA+(endA-startA)*(i/steps);
+    pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);
+  }
+  /* draw filled polygon */
+  doc.setLineWidth(0);
+  const lines=pts.map((p,i)=>i===0?`${p[0]} ${p[1]} m`:`${p[0]} ${p[1]} l`).join(' ');
+  /* use internal path drawing */
+  doc.triangle(pts[0][0],pts[0][1],pts[1][0],pts[1][1],pts[2][0],pts[2][1],'F');
+  for(let i=2;i<pts.length-1;i++){
+    doc.triangle(cx,cy,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],'F');
+  }
+}
+function _pdfAvColor(pct){
+  if(pct<=50){const t=pct/50;return [Math.round(220-20*t),Math.round(60+110*t),Math.round(60-10*t)];}
+  const t=(pct-50)/50;return [Math.round(200-160*t),Math.round(170-30*t),Math.round(50+10*t)];
 }
 function poPanelEditObs(obra){
   const pd=poPanelGetPD(obra);
