@@ -3802,13 +3802,25 @@ function confirmImportIngreso(){
 
 // ─── DESPACHOS ───────────────────────────
 let _despAreaFiltro='';
+function _despRealArea(r){
+  if(r.area==='Dime Mide'||r.area==='Mantenimiento')return r.area;
+  if(r.solicitud){
+    const sol=DB.getAll('solicitudes').find(s=>s.codigo===r.solicitud);
+    if(sol){
+      if(sol.esDime||sol.areaSolicitud==='Dime Mide')return 'Dime Mide';
+      if(sol.esMant||sol.areaSolicitud==='Mantenimiento')return 'Mantenimiento';
+    }
+  }
+  return r.area||'Obra y Distribución';
+}
 SCREENS.despachos=()=>{
   const allRows=DB.getAll('despachos').sort((a,b)=>(normalizeFecha(b.fecha)||'').localeCompare(normalizeFecha(a.fecha)||''));
-  const rows=_despAreaFiltro?allRows.filter(r=>(r.area||'')=== _despAreaFiltro):allRows;
+  allRows.forEach(r=>{r._areaReal=_despRealArea(r)});
+  const rows=_despAreaFiltro?allRows.filter(r=>r._areaReal===_despAreaFiltro):allRows;
   const editable=canEditOps();
-  const cntOyD=allRows.filter(r=>r.area==='Obra y Distribución').length;
-  const cntMant=allRows.filter(r=>r.area==='Mantenimiento').length;
-  const cntDime=allRows.filter(r=>r.area==='Dime Mide').length;
+  const cntOyD=allRows.filter(r=>r._areaReal==='Obra y Distribución').length;
+  const cntMant=allRows.filter(r=>r._areaReal==='Mantenimiento').length;
+  const cntDime=allRows.filter(r=>r._areaReal==='Dime Mide').length;
   let tbody='';
   rows.forEach(r=>{
     const items=r.items||[{matricula:r.matricula||'—',descripcion:r.descripcion||'',cantidad:r.cantidad||0}];
@@ -3827,7 +3839,7 @@ SCREENS.despachos=()=>{
   });
   const fb=(val,label,cnt,ico)=>{
     const act=_despAreaFiltro===val;
-    return `<button class="btn ${act?'primary':'ghost'}" onclick="_despAreaFiltro=${act?"''":"'"+val+"'"};showScreen('despachos')" style="font-size:12px;padding:6px 14px;display:flex;align-items:center;gap:5px">
+    return `<button class="btn ${act?'primary':'ghost'}" onclick="_despAreaFiltro=${act?"''":"'"+val+"'"};go('despachos')" style="font-size:12px;padding:6px 14px;display:flex;align-items:center;gap:5px">
       ${ico} ${label} <span style="background:${act?'rgba(255,255,255,.25)':'var(--line)'};padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${cnt}</span>
     </button>`;
   };
@@ -3836,7 +3848,7 @@ SCREENS.despachos=()=>{
     <div class="toolbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <button class="btn primary" onclick="addDespacho()">＋ Nuevo despacho</button>
       <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn ${!_despAreaFiltro?'primary':'ghost'}" onclick="_despAreaFiltro='';showScreen('despachos')" style="font-size:12px;padding:6px 14px">📋 Todos <span style="background:${!_despAreaFiltro?'rgba(255,255,255,.25)':'var(--line)'};padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${allRows.length}</span></button>
+        <button class="btn ${!_despAreaFiltro?'primary':'ghost'}" onclick="_despAreaFiltro='';go('despachos')" style="font-size:12px;padding:6px 14px">📋 Todos <span style="background:${!_despAreaFiltro?'rgba(255,255,255,.25)':'var(--line)'};padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700">${allRows.length}</span></button>
         ${fb('Obra y Distribución','OyD',cntOyD,'⚡')}
         ${fb('Mantenimiento','Mant.',cntMant,'🔧')}
         ${fb('Dime Mide','Dime',cntDime,'📏')}
@@ -5412,12 +5424,13 @@ function mostrarBloqReserva(bloq){
     <td style="text-align:right">${fmtNum(it.pedido)}</td>
     <td style="text-align:right">${fmtNum(it.reservado)}</td>
     <td style="text-align:right">${fmtNum(it.despachado)}</td>
+    <td style="text-align:right">${fmtNum(Math.max(0,it.reservado-it.despachado))}</td>
     <td style="text-align:right;font-weight:700;color:#c53727">+${fmtNum(it.falta)}</td>
   </tr>`).join('');
   openModal(`<h3 style="color:#c53727">🚫 Bloqueo de reserva</h3>
     <p style="font-size:12px;color:var(--gray)">Obra: <b>${esc(bloq.obra)}</b> — Los siguientes materiales necesitan más cantidad en la reserva para poder despachar:</p>
     <div class="tablewrap"><table>
-      <thead><tr><th>Matrícula</th><th>Descripción</th><th style="text-align:right">Pedido</th><th style="text-align:right">Reservado</th><th style="text-align:right">Despachado</th><th style="text-align:right;color:#c53727">Agregar</th></tr></thead>
+      <thead><tr><th>Matrícula</th><th>Descripción</th><th style="text-align:right">Pedido</th><th style="text-align:right">Reservado</th><th style="text-align:right">Despachado</th><th style="text-align:right">Pendiente</th><th style="text-align:right;color:#c53727">Agregar</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     <p style="font-size:11px;color:var(--gray);margin-top:8px">Agregá estas cantidades en <b>Reservas de obra</b> y volvé a imprimir el picking.</p>
@@ -5437,7 +5450,8 @@ function generarRemitoEntrega(s){
   localStorage.setItem('wms_config',JSON.stringify(cfg));
   const o=DB.getAll('obras').find(x=>x.nombre===s.obra)||{};
   const items=(s.items||[]).filter(it=>(it.cantEntregada??it.cantidad)>0).map(it=>({matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantEntregada??it.cantidad,unidad:it.unidad||'Unidad',nBobina:it.nBobina,nEdenor:it.nEdenor}));
-  const desp=DB.add('despachos',{fecha:today(),fechaHora:nowLocal(),obra:s.obra,area:o.area||s.areaSolicitud||'',region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito,items,solicitud:s.codigo});
+  const _despArea=(s.esDime||s.areaSolicitud==='Dime Mide')?'Dime Mide':(s.esMant||s.areaSolicitud==='Mantenimiento')?'Mantenimiento':(o.area||s.areaSolicitud||'Obra y Distribución');
+  const desp=DB.add('despachos',{fecha:today(),fechaHora:nowLocal(),obra:s.obra,area:_despArea,region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito,items,solicitud:s.codigo});
   checkStockBajo(items);
   return {remito,desp};
 }
@@ -8033,7 +8047,8 @@ function repararDespachosOyD(){
     const despAllR=DB.getAll('despachos');let inR=0;
     while(despAllR.find(d=>d.remito===remitoR)&&inR<10){seqR++;remitoR='R-'+String(seqR).padStart(7,'0');inR++}
     cfgR.remitoSeq=seqR;localStorage.setItem('wms_config',JSON.stringify(cfgR));
-    const desp=DB.add('despachos',{fecha:s.fechaEntrega||s.fecha||today(),fechaHora:s.fechaEntrega||nowLocal(),obra:s.obra||'',area:o.area||s.areaSolicitud||'',region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito:remitoR,items,solicitud:s.codigo,reparado:true});
+    const _repArea=(s.esDime||s.areaSolicitud==='Dime Mide')?'Dime Mide':(s.esMant||s.areaSolicitud==='Mantenimiento')?'Mantenimiento':(o.area||s.areaSolicitud||'Obra y Distribución');
+    const desp=DB.add('despachos',{fecha:s.fechaEntrega||s.fecha||today(),fechaHora:s.fechaEntrega||nowLocal(),obra:s.obra||'',area:_repArea,region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito:remitoR,items,solicitud:s.codigo,reparado:true});
     DB.update('solicitudes',s.id,{despachoId:desp.id,remito:s.remito||remitoR,_reparada:true});
     reparadas++;
   });
