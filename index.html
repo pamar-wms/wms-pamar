@@ -7403,7 +7403,7 @@ SCREENS.panelobras=function(){
 
   obras.forEach(o=>{
     const pd=getPD(o.nombre);
-    const _av=poAutoAvance(o.nombre);
+    let _av;try{_av=poAutoAvance(o.nombre)}catch(e){console.warn('poAutoAvance err:',o.nombre,e);_av={tieneDatos:false,total:0}}
     const avance=_av.tieneDatos?_av.total:(pd.avancePct||0);
     let matPct=0;
     const res=getReservaObra(o.nombre);
@@ -7540,7 +7540,7 @@ SCREENS.panelobras=function(){
 /* ── Avance automático de obra ── */
 function poAutoAvance(obraNombre){
   const res=getReservaObra(obraNombre);
-  const pd=poPanelGetPD(obraNombre);
+  const pd=poPanelGetPD(obraNombre)||{};
   const certs=Array.isArray(pd.certificados)?pd.certificados:[];
   const mats=DB.getAll('materiales');
   let cableRes=0,cableDesp=0,posteRes=0,posteDesp=0;
@@ -7705,7 +7705,7 @@ function poPanelPDF(obra){
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF('p','mm','a4');
   const pd=poPanelGetPD(obra);
-  const _av=poAutoAvance(obra);
+  let _av;try{_av=poAutoAvance(obra)}catch(e){_av={tieneDatos:false,total:0}}
   const avance=_av.tieneDatos?_av.total:(pd.avancePct||0);
   const certs=_poCertsGet(obra);
   const montoIni=pd.montoInicial||0;
