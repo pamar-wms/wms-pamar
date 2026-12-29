@@ -7403,7 +7403,8 @@ SCREENS.panelobras=function(){
 
   obras.forEach(o=>{
     const pd=getPD(o.nombre);
-    const avance=pd.avancePct||0;
+    const _av=poAutoAvance(o.nombre);
+    const avance=_av.tieneDatos?_av.total:(pd.avancePct||0);
     let matPct=0;
     const res=getReservaObra(o.nombre);
     if(res&&res.items&&res.items.length){
@@ -7458,7 +7459,7 @@ SCREENS.panelobras=function(){
         </div>
         <div class="po-detail-box"><h4>🏗️ Avance de Obra (${avance}%)</h4>
           ${poBarHtml(avance,'100%')}
-          <p style="margin-top:6px"><small>Definido manualmente por el responsable</small></p>
+          <p style="margin-top:6px;font-size:11px;color:#999">${_av.tieneDatos?'Cálculo automático según despachos':'Definido manualmente'}</p>
         </div>
         <div class="po-detail-box"><h4>📝 Observaciones</h4>
           ${pd.observaciones?`<div class="po-obs-text">${pd.observaciones}</div>`:'<p style="color:#999">Sin observaciones</p>'}
@@ -7535,6 +7536,45 @@ SCREENS.panelobras=function(){
   </div>`;
   return html;
 };
+
+/* ── Avance automático de obra ── */
+function poAutoAvance(obraNombre){
+  const res=getReservaObra(obraNombre);
+  const pd=poPanelGetPD(obraNombre);
+  const certs=Array.isArray(pd.certificados)?pd.certificados:[];
+  const mats=DB.getAll('materiales');
+  let cableRes=0,cableDesp=0,posteRes=0,posteDesp=0;
+  if(res&&res.items&&res.items.length){
+    const despObra=DB.getAll('despachos').filter(d=>_normObra(d.obra)===_normObra(obraNombre));
+    (res.items||[]).forEach(it=>{
+      const mat=mats.find(m=>String(m.matricula)===String(it.matricula));
+      const desc=(mat?mat.descripcion:it.descripcion||'').toLowerCase().trim();
+      const isCable=desc.includes('cable');
+      const isPoste=desc.includes('poste');
+      if(!isCable&&!isPoste)return;
+      const yaDesp=despObra.reduce((s,d)=>s+(d.items||[]).filter(x=>String(x.matricula)===String(it.matricula)).reduce((ss,x)=>ss+x.cantidad,0),0);
+      if(isCable){cableRes+=it.cantidad||0;cableDesp+=yaDesp}
+      else{posteRes+=it.cantidad||0;posteDesp+=yaDesp}
+    });
+  }
+  const pCable=cableRes>0?Math.min(1,cableDesp/cableRes):0;
+  const pPoste=posteRes>0?Math.min(1,posteDesp/posteRes):0;
+  /* Cable 70% de 90 = 63 máx, Postes 30% de 90 = 27 máx */
+  const avMat=Math.round(pCable*63+pPoste*27);
+  /* Certificados: 10% repartido entre certs presentados/aprobados */
+  let avCert=0;
+  if(certs.length>0){
+    const activos=certs.filter(c=>c.estado==='presentado'||c.estado==='aprobado').length;
+    avCert=Math.round(10*activos/certs.length);
+  }
+  return {
+    total:Math.min(100,avMat+avCert),
+    cable:Math.round(pCable*100),cableRes,cableDesp,
+    poste:Math.round(pPoste*100),posteRes,posteDesp,
+    certPct:avCert,certsActivos:certs.filter(c=>c.estado!=='pendiente').length,certsTotal:certs.length,
+    tieneDatos:cableRes>0||posteRes>0
+  };
+}
 
 /* Color gradual: 0%=rojo → 50%=naranja/amarillo → 100%=verde */
 function poBarColor(pct){
@@ -7665,7 +7705,8 @@ function poPanelPDF(obra){
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF('p','mm','a4');
   const pd=poPanelGetPD(obra);
-  const avance=pd.avancePct||0;
+  const _av=poAutoAvance(obra);
+  const avance=_av.tieneDatos?_av.total:(pd.avancePct||0);
   const certs=_poCertsGet(obra);
   const montoIni=pd.montoInicial||0;
   const montoCert=certs.reduce((s,c)=>s+(c.monto||0),0);
