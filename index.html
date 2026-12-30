@@ -7465,8 +7465,8 @@ SCREENS.panelobras=function(){
           ${pd.observaciones?`<div class="po-obs-text">${pd.observaciones}</div>`:'<p style="color:#999">Sin observaciones</p>'}
         </div>
         <div class="po-detail-box"><h4>📅 Fechas</h4>
-          <p><b>Inicio:</b> ${pd.fechaInicio||'No definida'}</p>
-          <p><b>Fin estimada:</b> ${pd.fechaFin||'No definida'}</p>
+          <p><b>Inicio:</b> ${poFmtFecha(pd.fechaInicio)}</p>
+          <p><b>Fin estimada:</b> ${poFmtFecha(pd.fechaFin)}</p>
           ${(()=>{
             if(!pd.fechaInicio||!pd.fechaFin) return '<p style="color:#999;margin-top:8px"><small>Defina ambas fechas para ver el plazo</small></p>';
             const hoy=new Date();hoy.setHours(0,0,0,0);
@@ -7505,9 +7505,16 @@ SCREENS.panelobras=function(){
             const diff=montoCert-montoIni;
             const fmtM=v=>'$ '+v.toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0});
             if(!montoIni) return '<p style="color:#999">Sin monto inicial definido</p>'+(can('panelobras')?`<button class="btn sm" style="margin-top:6px" onclick="poPanelEditMonto('${o.nombre.replace(/'/g,"\\'")}')">💰 Definir monto</button>`:'');
+            const parciales=certs.filter(c=>c.monto>0);
+            let parcialesHtml='';
+            if(parciales.length){
+              parcialesHtml=parciales.map(c=>`<div style="display:flex;justify-content:space-between;font-size:12px;color:#555;padding:2px 0"><span>${esc(c.nro)}</span><span style="font-weight:600">${fmtM(c.monto)}</span></div>`).join('');
+              parcialesHtml=`<div style="margin:6px 0 2px;border-top:1px solid #e8e8e8;padding-top:6px">${parcialesHtml}</div>`;
+            }
             return `<p style="margin:6px 0;font-size:13px"><b>Valor de obra:</b> <span style="font-size:15px;font-weight:700;color:#1a237e">${fmtM(montoIni)}</span></p>
+              ${parcialesHtml}
               <p style="margin:6px 0;font-size:13px"><b>Certificado acumulado:</b> <span style="font-size:15px;font-weight:700;color:#2e7d32">${fmtM(montoCert)}</span></p>
-              ${poBarHtml(pctMonto,'100%',true)}`;
+              `;
           })()}
         </div>
         <div class="po-detail-box" style="grid-column:1/-1"><h4>📄 Certificados (${certAprobados}/${certTotal})</h4>
@@ -7577,6 +7584,7 @@ function poAutoAvance(obraNombre){
 }
 
 /* Color gradual: 0%=rojo → 50%=naranja/amarillo → 100%=verde */
+function poFmtFecha(iso){if(!iso)return'No definida';const p=iso.split('-');if(p.length!==3)return iso;return p[2]+'/'+p[1]+'/'+p[0]}
 function poBarColor(pct){
   const p=Math.max(0,Math.min(100,pct));
   let r,g,b;
