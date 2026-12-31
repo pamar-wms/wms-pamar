@@ -7554,7 +7554,7 @@ SCREENS.panelobras=function(){
         <div class="po-detail-box"><h4>💰 Montos</h4>
           ${(()=>{
             const montoIni=pd.montoInicial||0;
-            const montoCert=certs.reduce((s,c)=>s+(c.monto||0),0);
+            const montoCert=certs.filter(c=>c.estado==='aprobado').reduce((s,c)=>s+(c.monto||0),0);
             const pctMonto=montoIni>0?Math.round(montoCert/montoIni*100):0;
             const diff=montoCert-montoIni;
             const fmtM=v=>'$ '+v.toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0});
@@ -7785,7 +7785,7 @@ function poPanelPDF(obra){
   const avance=_av.tieneDatos?_av.total:(pd.avancePct||0);
   const certs=_poCertsGet(obra);
   const montoIni=pd.montoInicial||0;
-  const montoCert=certs.reduce((s,c)=>s+(c.monto||0),0);
+  const montoCert=certs.filter(c=>c.estado==='aprobado').reduce((s,c)=>s+(c.monto||0),0);
   const fmtM=v=>'$ '+v.toLocaleString('es-AR');
   const hoy=new Date().toLocaleDateString('es-AR');
   const o=DB.getAll('obras').find(x=>_normObra(x.nombre)===_normObra(obra));
