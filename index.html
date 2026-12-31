@@ -7662,12 +7662,26 @@ function poBarHtml(pct,minW,hideLabel){
   const mw=minW||'100px';
   return `<div class="po-bar-bg" style="min-width:${mw}"><div class="po-bar-fill" style="width:${Math.max(w,8)}%;background:${poBarColor(pct)}">${hideLabel?'':pct+'%'}</div></div>`;
 }
+let _poObraAbiertaId=null;
 function poPanelToggle(id,row){
   const det=document.getElementById(id);if(!det)return;
   const open=det.style.display!=='none';
   det.style.display=open?'none':'table-row';
   const chev=row.querySelector('.po-chevron');
   if(chev)chev.textContent=open?'▶':'▼';
+  _poObraAbiertaId=open?null:id;
+}
+function poRefresh(obra){
+  go('panelobras');
+  /* Buscar el id de la obra para reabrirla */
+  const obras=DB.getAll('obras');
+  const ob=obras.find(o=>o.nombre===obra);
+  if(ob){
+    const detId='po-det-'+ob.id;
+    const det=document.getElementById(detId);
+    const row=det?det.previousElementSibling:null;
+    if(det&&row){det.style.display='table-row';const ch=row.querySelector('.po-chevron');if(ch)ch.textContent='▼';_poObraAbiertaId=detId;}
+  }
 }
 function poPanelGetPD(obraNombre){
   const all=DB.getAll('obra_panel_data');
@@ -7686,7 +7700,7 @@ function poPanelEditAvance(obra,current){
 function poPanelSaveAvance(obra){
   const v=parseInt(document.getElementById('po-av').value)||0;
   poPanelSavePD(obra,{avancePct:Math.max(0,Math.min(100,v))});
-  closeModal();toast('Avance actualizado');go('panelobras');
+  closeModal();toast('Avance actualizado');poRefresh(obra);
 }
 function _poCertsGet(obra){
   const pd=poPanelGetPD(obra);
@@ -7716,7 +7730,7 @@ function poPanelSaveNewCert(obra){
   const certs=_poCertsGet(obra);
   certs.push({nro,estado,monto});
   poPanelSavePD(obra,{certificados:certs});
-  closeModal();toast('✔ Certificado '+nro+' agregado');go('panelobras');
+  closeModal();toast('✔ Certificado '+nro+' agregado');poRefresh(obra);
 }
 function poPanelEditCertItem(obra,idx){
   const certs=_poCertsGet(obra);
@@ -7741,14 +7755,14 @@ function poPanelUpdateCert(obra,idx){
   const certs=_poCertsGet(obra);
   if(certs[idx]){certs[idx]={nro,estado,monto}}
   poPanelSavePD(obra,{certificados:certs});
-  closeModal();toast('✔ Certificado actualizado');go('panelobras');
+  closeModal();toast('✔ Certificado actualizado');poRefresh(obra);
 }
 function poPanelDelCert(obra,idx){
   if(!confirm('¿Eliminar este certificado?'))return;
   const certs=_poCertsGet(obra);
   certs.splice(idx,1);
   poPanelSavePD(obra,{certificados:certs});
-  toast('Certificado eliminado');go('panelobras');
+  toast('Certificado eliminado');poRefresh(obra);
 }
 function poPanelEditMonto(obra){
   const pd=poPanelGetPD(obra);
@@ -7761,7 +7775,7 @@ function poPanelEditMonto(obra){
 function poPanelSaveMonto(obra){
   const v=parseFloat(document.getElementById('po-monto-ini').value)||0;
   poPanelSavePD(obra,{montoInicial:v});
-  closeModal();toast('✔ Monto inicial guardado');go('panelobras');
+  closeModal();toast('✔ Monto inicial guardado');poRefresh(obra);
 }
 function poPanelPDF(obra){
   const {jsPDF}=window.jspdf;
@@ -7906,7 +7920,7 @@ function poPanelEditObs(obra){
 }
 function poPanelSaveObs(obra){
   poPanelSavePD(obra,{observaciones:document.getElementById('po-obs').value.trim()});
-  closeModal();toast('Observaciones actualizadas');go('panelobras');
+  closeModal();toast('Observaciones actualizadas');poRefresh(obra);
 }
 function poPanelEditFechas(obra){
   const pd=poPanelGetPD(obra);
@@ -7919,7 +7933,7 @@ function poPanelEditFechas(obra){
 }
 function poPanelSaveFechas(obra){
   poPanelSavePD(obra,{fechaInicio:document.getElementById('po-fi').value,fechaFin:document.getElementById('po-ff').value});
-  closeModal();toast('Fechas actualizadas');go('panelobras');
+  closeModal();toast('Fechas actualizadas');poRefresh(obra);
 }
 
 /* ══════════════════════════════════════════════════════════
