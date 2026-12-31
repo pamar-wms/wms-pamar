@@ -83,7 +83,7 @@
   .btn.danger{background:#c53727;color:#fff;border-color:#c53727}
   .btn.danger:hover{background:#a52d20}
 
-  .tablewrap{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:var(--shadow)}
+  .tablewrap{background:#fff;border:1px solid var(--line);border-radius:8px;overflow-x:auto;overflow-y:hidden;box-shadow:var(--shadow);-webkit-overflow-scrolling:touch}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
   thead th{background:var(--steel);color:#fff;text-align:left;padding:9px 12px;font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
   tbody td{padding:8px 12px;border-bottom:1px solid #edf1f4;white-space:nowrap}
@@ -2081,6 +2081,14 @@ function migratePermisos(){
       localStorage.setItem('wms_mig_v28','1');
     }
   }
+  /* Migración v29: agregar estadoVal a despachos existentes */
+  if(!localStorage.getItem('wms_mig_v29')){
+    try{
+      const desps=DB.getAll('despachos');
+      desps.forEach(d=>{if(!d.estadoVal)DB.update('despachos',d.id,{estadoVal:'Validada'})});
+      localStorage.setItem('wms_mig_v29','1');
+    }catch(e){console.warn('Migración v29:',e);localStorage.setItem('wms_mig_v29','1')}
+  }
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -3802,6 +3810,7 @@ function confirmImportIngreso(){
 
 // ─── DESPACHOS ───────────────────────────
 let _despAreaFiltro='';
+let _despEstFiltro='todas';
 function _despRealArea(r){
   if(r.area==='Dime Mide'||r.area==='Mantenimiento')return r.area;
   if(r.solicitud){
@@ -3815,8 +3824,14 @@ function _despRealArea(r){
 }
 SCREENS.despachos=()=>{
   const allRows=DB.getAll('despachos').sort((a,b)=>(normalizeFecha(b.fecha)||'').localeCompare(normalizeFecha(a.fecha)||''));
-  allRows.forEach(r=>{r._areaReal=_despRealArea(r)});
-  const rows=_despAreaFiltro?allRows.filter(r=>r._areaReal===_despAreaFiltro):allRows;
+  allRows.forEach(r=>{r._areaReal=_despRealArea(r);if(!r.estadoVal)r.estadoVal='Validada'});
+  const despPend=allRows.filter(r=>r.estadoVal==='Pendiente').length;
+  const despVal=allRows.filter(r=>r.estadoVal==='Validada').length;
+  const despRej=allRows.filter(r=>r.estadoVal==='Rechazada').length;
+  let rows=_despAreaFiltro?allRows.filter(r=>r._areaReal===_despAreaFiltro):allRows;
+  if(_despEstFiltro==='pendientes') rows=rows.filter(r=>r.estadoVal==='Pendiente');
+  else if(_despEstFiltro==='validadas') rows=rows.filter(r=>r.estadoVal==='Validada');
+  else if(_despEstFiltro==='rechazadas') rows=rows.filter(r=>r.estadoVal==='Rechazada');
   const editable=canEditOps();
   const cntOyD=allRows.filter(r=>r._areaReal==='Obra y Distribución').length;
   const cntMant=allRows.filter(r=>r._areaReal==='Mantenimiento').length;
@@ -3833,7 +3848,8 @@ SCREENS.despachos=()=>{
         <td rowspan="${rs}">${r.cuadrilla}</td><td rowspan="${rs}">${r.usuarioEdenor||'—'}</td><td rowspan="${rs}">${r.supervisor}</td>`:''}
         <td><code>${it.matricula}</code></td><td>${(it.descripcion||'').substring(0,30)}</td><td style="text-align:right"><b>${fmtNum(it.cantidad)}</b></td>
         <td style="font-size:10px;color:var(--steel);white-space:nowrap">${it.nroDocumento?'📄 '+it.nroDocumento:''}${it.nroDocumento&&it.nroReserva?' · ':''}${it.nroReserva?'🔖 '+it.nroReserva:''}</td>
-        ${isFirst?`<td class="act-btns" rowspan="${rs}"><button onclick="viewRemito(${r.id})" title="Ver remito">🧾</button><button onclick="openDespDocRes(${r.id})" title="Doc/Reserva" style="color:#1a5276">📄</button>${editable?`<button onclick="editDespacho(${r.id})" title="Editar">✏️</button><button onclick="delDespacho(${r.id})" title="Eliminar" style="color:#c53727">🗑️</button>`:''}</td>`:''}
+        ${isFirst?`<td rowspan="${rs}" style="text-align:center;white-space:nowrap">${r.estadoVal==='Pendiente'?'<span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:10px;font-size:10px;font-weight:700">🟡 Pendiente</span>':r.estadoVal==='Validada'?'<span style="background:#d1fae5;color:#065f46;padding:3px 8px;border-radius:10px;font-size:10px;font-weight:700">✅ Validada</span>':r.estadoVal==='Rechazada'?'<span style="background:#fee2e2;color:#991b1b;padding:3px 8px;border-radius:10px;font-size:10px;font-weight:700">❌ Rechazada</span>':''}</td>`:''}
+        ${isFirst?`<td class="act-btns" rowspan="${rs}">${r.estadoVal==='Pendiente'&&can('validardev')?`<button onclick="validarDespacho(${r.id})" title="Validar" style="color:#059669">✔</button><button onclick="rechazarDespacho(${r.id})" title="Rechazar" style="color:#c53727">✕</button>`:''}<button onclick="viewRemito(${r.id})" title="Ver remito">🧾</button><button onclick="openDespDocRes(${r.id})" title="Doc/Reserva" style="color:#1a5276">📄</button>${editable?`<button onclick="editDespacho(${r.id})" title="Editar">✏️</button><button onclick="delDespacho(${r.id})" title="Eliminar" style="color:#c53727">🗑️</button>`:''}</td>`:''}
       </tr>`;
     });
   });
@@ -3854,10 +3870,16 @@ SCREENS.despachos=()=>{
         ${fb('Dime Mide','Dime',cntDime,'📏')}
       </div>
     </div>
-    <div style="font-size:11px;color:var(--gray);margin:8px 0 4px">${rows.length} despachos${_despAreaFiltro?' — filtro: '+_despAreaFiltro:''}</div>
+    <div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap">
+      ${(()=>{const ts=(f,act,lbl,cnt,bg,fg)=>`<button onclick="_despEstFiltro='${f}';go('despachos')" style="padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid ${act?'var(--edenor)':'var(--line)'};background:${act?'var(--edenor)':'#fff'};color:${act?'#fff':'var(--gray)'};cursor:pointer">${lbl}${cnt?`<span style="display:inline-block;background:${bg};color:${fg};padding:0 6px;border-radius:10px;font-size:10px;margin-left:4px">${cnt}</span>`:''}</button>`;return ts('todas',_despEstFiltro==='todas','Todas',allRows.length,'','')
+      +ts('pendientes',_despEstFiltro==='pendientes','🟡 Pendientes',despPend,'#fef3c7','#92400e')
+      +ts('validadas',_despEstFiltro==='validadas','✅ Validadas',despVal,'#d1fae5','#065f46')
+      +ts('rechazadas',_despEstFiltro==='rechazadas','❌ Rechazadas',despRej,'#fee2e2','#991b1b')})()}
+    </div>
+    <div style="font-size:11px;color:var(--gray);margin:4px 0">${rows.length} despachos${_despAreaFiltro?' — filtro: '+_despAreaFiltro:''}${_despEstFiltro!=='todas'?' — estado: '+_despEstFiltro:''}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>Remito</th><th>Fecha</th><th>Obra</th><th>Área</th><th>Región</th><th>Cuadrilla</th><th>Usr. Edenor</th><th>Supervisor</th><th>Matrícula</th><th>Descripción</th><th>Cant.</th><th>Doc / Reserva</th><th>Acc.</th></tr></thead>
-      <tbody>${tbody||'<tr><td colspan="13" class="empty">Sin registros</td></tr>'}</tbody>
+      <thead><tr><th>Remito</th><th>Fecha</th><th>Obra</th><th>Área</th><th>Región</th><th>Cuadrilla</th><th>Usr. Edenor</th><th>Supervisor</th><th>Matrícula</th><th>Descripción</th><th>Cant.</th><th>Doc / Reserva</th><th>Estado</th><th>Acc.</th></tr></thead>
+      <tbody>${tbody||'<tr><td colspan="14" class="empty">Sin registros</td></tr>'}</tbody>
     </table></div>
   </div>`;
 };
@@ -4101,6 +4123,7 @@ function _saveDespacho(){
   });
   const desp={fecha:document.getElementById('d-fecha').value,fechaHora:nowLocal(),obra:obraNombre,area:isDime?'Dime Mide':(isMant?'Mantenimiento':document.getElementById('d-area').value),region:document.getElementById('d-region').value,cuadrilla:cuadNombre,supervisor:document.getElementById('d-sup').value,remito:remito,items:items,nroDocumento:(document.getElementById('d-nroDoc')||{}).value||'',nroReserva:(document.getElementById('d-nroRes')||{}).value||''};
   if(isSpecial){const usr=(document.getElementById('d-usredenor')||{}).value||'';if(usr)desp.usuarioEdenor=usr}
+  desp.estadoVal='Pendiente';
   DB.add('despachos',desp);
   checkStockBajo(items);
   closeModal();toast('Despacho registrado — '+remito);go('despachos');
@@ -4110,6 +4133,36 @@ function delDespacho(id){
   const r=DB.get('despachos',id);if(!r)return;
   if(!confirm('¿Eliminar despacho '+r.remito+'?\n\nEsto eliminará el registro completo y revertirá el descuento de stock.'))return;
   DB.del('despachos',id);toast('Despacho '+r.remito+' eliminado');go('despachos');
+}
+function validarDespacho(id){
+  const r=DB.get('despachos',id);if(!r){toast('No encontrado','err');return}
+  const items=r.items||[];
+  const mats=items.map(it=>`${it.matricula} (${it.cantidad})`).join(', ');
+  openModal(`<h3>✔ Validar despacho ${r.remito}</h3>
+    <div style="font-size:11px;color:var(--gray);margin-bottom:8px">${r.area||''} · ${r.cuadrilla||''} · ${items.length} material${items.length>1?'es':''}</div>
+    <div style="font-size:11px;background:#f7f9fb;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:10px;max-height:80px;overflow-y:auto">${mats}</div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="confirmarValidarDesp(${id})">✅ Confirmar validación</button></div>`);
+}
+function confirmarValidarDesp(id){
+  DB.update('despachos',id,{estadoVal:'Validada',validadoPor:currentUser.nombre,validadoFecha:nowLocal()});
+  const r=DB.get('despachos',id);
+  closeModal();toast('Despacho '+r.remito+' validado ✓');go('despachos');
+}
+function rechazarDespacho(id){
+  const r=DB.get('despachos',id);if(!r){toast('No encontrado','err');return}
+  openModal(`<h3>✕ Rechazar despacho ${r.remito}</h3>
+    <div style="font-size:11px;color:var(--gray);margin-bottom:8px">${r.area||''} · ${r.cuadrilla||''} · ${(r.items||[]).length} materiales</div>
+    <div class="fgrid">
+      <div class="field wide"><label>Motivo del rechazo *</label><input id="dr-motivo" placeholder="Ej: No coincide cantidad con remito"></div>
+    </div>
+    <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca" onclick="confirmarRechazarDesp(${id})">❌ Confirmar rechazo</button></div>`);
+}
+function confirmarRechazarDesp(id){
+  const motivo=document.getElementById('dr-motivo').value.trim();
+  if(!motivo){toast('Indicá el motivo del rechazo','err');return}
+  DB.update('despachos',id,{estadoVal:'Rechazada',rechazadoPor:currentUser.nombre,rechazadoFecha:nowLocal(),motivoRechazo:motivo});
+  const r=DB.get('despachos',id);
+  closeModal();toast('Despacho '+r.remito+' rechazado');go('despachos');
 }
 function editDespacho(id){
   const r=DB.get('despachos',id);if(!r){toast('No encontrado','err');return}
@@ -5451,7 +5504,7 @@ function generarRemitoEntrega(s){
   const o=DB.getAll('obras').find(x=>x.nombre===s.obra)||{};
   const items=(s.items||[]).filter(it=>(it.cantEntregada??it.cantidad)>0).map(it=>({matricula:it.matricula,descripcion:it.descripcion,cantidad:it.cantEntregada??it.cantidad,unidad:it.unidad||'Unidad',nBobina:it.nBobina,nEdenor:it.nEdenor}));
   const _despArea=(s.esDime||s.areaSolicitud==='Dime Mide')?'Dime Mide':(s.esMant||s.areaSolicitud==='Mantenimiento')?'Mantenimiento':(o.area||s.areaSolicitud||'Obra y Distribución');
-  const desp=DB.add('despachos',{fecha:today(),fechaHora:nowLocal(),obra:s.obra,area:_despArea,region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito,items,solicitud:s.codigo});
+  const desp=DB.add('despachos',{fecha:today(),fechaHora:nowLocal(),obra:s.obra,area:_despArea,region:o.region||'',cuadrilla:s.cuadrilla||s.pidioUsuario||'',supervisor:s.supervisor,remito,items,solicitud:s.codigo,estadoVal:'Pendiente'});
   checkStockBajo(items);
   return {remito,desp};
 }
